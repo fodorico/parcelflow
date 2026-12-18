@@ -13,6 +13,8 @@ export interface ShipmentEventRead {
   at: string
   by_role: Role
   courier_id: number | null
+  has_photo: boolean
+  has_signature: boolean
   id: string
   latitude: number | null
   longitude: number | null

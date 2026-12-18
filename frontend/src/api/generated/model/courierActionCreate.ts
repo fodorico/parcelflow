@@ -16,6 +16,7 @@ import type { Location } from './location'
  */
 export interface CourierActionCreate {
   action: CourierActionCreateAction
+  at?: string | null
   id: string
   location?: Location | null
   reason?: FailureReason | null

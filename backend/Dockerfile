@@ -14,7 +14,8 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
 
-RUN useradd --system --uid 1000 app
+RUN useradd --system --uid 1000 app \
+    && mkdir -p /data/proofs && chown app /data/proofs
 USER app
 ENV PATH="/app/.venv/bin:$PATH"
 EXPOSE 8000

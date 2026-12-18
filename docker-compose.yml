@@ -19,6 +19,9 @@ services:
       DATABASE_URL: postgresql+asyncpg://app:app@db:5432/app
       # The portfolio demo: one-click demo accounts. Set DEMO_MODE=false for real users.
       DEMO_MODE: ${DEMO_MODE:-true}
+      PROOF_DIR: /data/proofs
+    volumes:
+      - proof-data:/data/proofs
     depends_on:
       db:
         condition: service_healthy
@@ -35,3 +38,4 @@ services:
 
 volumes:
   db-data:
+  proof-data:

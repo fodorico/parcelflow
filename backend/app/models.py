@@ -161,6 +161,10 @@ class ShipmentEvent(Base):
             "status = 'delivered' OR (received_by IS NULL AND latitude IS NULL)",
             name="proof_only_on_delivery",
         ),
+        CheckConstraint(
+            "status = 'delivered' OR (photo_type IS NULL AND signature_type IS NULL)",
+            name="files_only_on_delivery",
+        ),
     )
 
     # Chosen by the client for courier actions, so a retried request isn't applied twice.
@@ -181,3 +185,15 @@ class ShipmentEvent(Base):
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     accuracy_m: Mapped[float | None] = mapped_column(Float)
+    # The proof's files, kept by the proof storage under "<event id>/<kind>"; the media type when
+    # there is one.
+    photo_type: Mapped[str | None] = mapped_column(String(16))
+    signature_type: Mapped[str | None] = mapped_column(String(16))
+
+    @property
+    def has_photo(self) -> bool:
+        return self.photo_type is not None
+
+    @property
+    def has_signature(self) -> bool:
+        return self.signature_type is not None

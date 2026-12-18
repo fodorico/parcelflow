@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,6 +11,7 @@ from app.api import auth, health, shipments, users
 from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
 from app.demo import seed_demo_accounts
+from app.proofs import LocalProofStorage
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -25,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             engine = create_engine(settings.database_url)
             stack.push_async_callback(engine.dispose)
             app.state.settings = settings
+            app.state.proofs = LocalProofStorage(Path(settings.proof_dir))
             app.state.session_factory = create_session_factory(engine)
             if settings.demo_mode:
                 await seed_demo_accounts(app.state.session_factory)
@@ -40,7 +43,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type"],
     )
     app.include_router(health.router)
