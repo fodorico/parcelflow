@@ -44,10 +44,13 @@ Split into small PRs:
 
 - [x] Shipments API (`feat/shipments-api`): customer creates a shipment (address and delivery
   time window), status machine with history (created, in warehouse, assigned, out for delivery,
-  delivered, failed), each role sees its own slice. Screens in the web come in a later PR.
-- Customer creates a shipment from the web: origin, destination, pickup and delivery time slots.
+  delivered, failed), each role sees its own slice.
+- [x] Shipment screens in the web (`feat/web-shipments`): the customer creates shipments
+  (address and delivery window) and follows their history with the proof of delivery; the
+  courier works their route in stop order; the admin receives, assigns within each vehicle's
+  room and returns shipments, and sees the fleet's load.
+- Pickup address and pickup window (today a shipment only has where it goes).
 - Instant quote from admin-defined rates.
-- Customer sees their shipments and status history in the web.
 
 ## 3. Operations
 
@@ -56,7 +59,7 @@ Split into small PRs:
 - [x] API: proof-of-delivery photo and signature upload (JPEG or PNG, up to 5 MB) behind a
   storage interface (a folder, a Docker volume in compose); a courier's mark sent late keeps the
   time it was made.
-- Admin screens in the web; rate management; user management.
+- Rate management; user management.
 - Courier web app and Android app (Reparto): assigned jobs, status updates, proof of delivery
   (signature + photo).
 - In-app notifications of new jobs.

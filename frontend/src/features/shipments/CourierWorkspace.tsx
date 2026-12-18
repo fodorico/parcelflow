@@ -1,0 +1,267 @@
+import { useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { recordCourierAction, undoCourierAction, uploadProof } from '../../api/generated/api'
+import { FailureReason, type ShipmentRead } from '../../api/generated/model'
+import { ErrorAlert } from './ErrorAlert'
+import { ShipmentCard } from './ShipmentCard'
+import { useShipmentChange, useShipments } from './useShipments'
+
+type Change = ReturnType<typeof useShipmentChange>
+
+function act(shipmentId: string, body: Parameters<typeof recordCourierAction>[1]) {
+  return recordCourierAction(shipmentId, body)
+}
+
+/** The courier's route in stop order, with what they can do at each stop. */
+export function CourierWorkspace() {
+  const { t } = useTranslation()
+  const shipments = useShipments()
+  const change = useShipmentChange()
+  const route = shipments.data ?? []
+  const left = route.filter((s) => s.status !== 'delivered').length
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="courier-route">
+      <div>
+        <h2 id="courier-route" className="text-xl font-semibold">
+          {t('shipments.courier.title')}
+        </h2>
+        <p className="text-base-content/80">{t('shipments.courier.left', { count: left })}</p>
+      </div>
+      <ErrorAlert error={change.error ?? shipments.error} />
+      {shipments.data?.length === 0 ? (
+        <p className="text-base-content/80">{t('shipments.courier.empty')}</p>
+      ) : null}
+      {route.map((shipment) => (
+        <ShipmentCard
+          key={shipment.id}
+          shipment={shipment}
+          heading={t('shipments.courier.stop', { stop: shipment.stop })}
+          actions={<StopActions shipment={shipment} change={change} />}
+        />
+      ))}
+    </section>
+  )
+}
+
+function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Change }) {
+  const { t } = useTranslation()
+  const [mode, setMode] = useState<'deliver' | 'fail' | null>(null)
+  const id = shipment.id
+  const last = shipment.history.at(-1)
+  const busy = change.isPending
+  switch (shipment.status) {
+    case 'assigned':
+      return (
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={busy}
+          onClick={() => {
+            change.mutate(() => act(id, { id: crypto.randomUUID(), action: 'start' }))
+          }}
+        >
+          {t('shipments.courier.start')}
+        </button>
+      )
+    case 'out_for_delivery':
+      if (mode === 'deliver') {
+        return (
+          <DeliverForm
+            busy={busy}
+            onCancel={() => {
+              setMode(null)
+            }}
+            onDeliver={(receivedBy, photo) => {
+              change.mutate(async () => {
+                const eventId = crypto.randomUUID()
+                await act(id, { id: eventId, action: 'deliver', received_by: receivedBy })
+                if (photo) {
+                  await uploadProof(id, eventId, 'photo', photo, {
+                    headers: { 'Content-Type': photo.type || 'application/octet-stream' },
+                  })
+                }
+              })
+            }}
+          />
+        )
+      }
+      if (mode === 'fail') {
+        return (
+          <FailForm
+            busy={busy}
+            onCancel={() => {
+              setMode(null)
+            }}
+            onFail={(reason) => {
+              change.mutate(() => act(id, { id: crypto.randomUUID(), action: 'fail', reason }))
+            }}
+          />
+        )
+      }
+      return (
+        <>
+          <button
+            type="button"
+            className="btn btn-success btn-sm"
+            onClick={() => {
+              setMode('deliver')
+            }}
+          >
+            {t('shipments.courier.deliver')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            onClick={() => {
+              setMode('fail')
+            }}
+          >
+            {t('shipments.courier.fail')}
+          </button>
+        </>
+      )
+    case 'delivered':
+    case 'failed':
+      return (
+        <>
+          {shipment.status === 'failed' ? (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={busy}
+              onClick={() => {
+                change.mutate(() => act(id, { id: crypto.randomUUID(), action: 'retry' }))
+              }}
+            >
+              {t('shipments.courier.retry')}
+            </button>
+          ) : null}
+          {last ? (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={busy}
+              onClick={() => {
+                change.mutate(() => undoCourierAction(id, last.id))
+              }}
+            >
+              {t('shipments.courier.undo')}
+            </button>
+          ) : null}
+        </>
+      )
+    default:
+      return null
+  }
+}
+
+function DeliverForm({
+  busy,
+  onDeliver,
+  onCancel,
+}: {
+  busy: boolean
+  onDeliver: (receivedBy: string, photo: File | null) => void
+  onCancel: () => void
+}) {
+  const { t } = useTranslation()
+  const nameId = useId()
+  const photoId = useId()
+  const [name, setName] = useState('')
+  const [photo, setPhoto] = useState<File | null>(null)
+  return (
+    <form
+      className="flex w-full flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (name.trim()) onDeliver(name.trim(), photo)
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <label htmlFor={nameId} className="text-sm font-medium">
+          {t('shipments.courier.receivedBy')}
+        </label>
+        <input
+          id={nameId}
+          className="input input-sm"
+          required
+          maxLength={120}
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value)
+          }}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor={photoId} className="text-sm font-medium">
+          {t('shipments.courier.photo')}
+        </label>
+        <input
+          id={photoId}
+          type="file"
+          accept="image/jpeg,image/png"
+          capture="environment"
+          className="file-input file-input-sm"
+          onChange={(event) => {
+            setPhoto(event.target.files?.[0] ?? null)
+          }}
+        />
+      </div>
+      <button type="submit" className="btn btn-success btn-sm" disabled={busy || !name.trim()}>
+        {t('shipments.courier.confirmDelivery')}
+      </button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
+        {t('shipments.cancel')}
+      </button>
+    </form>
+  )
+}
+
+function FailForm({
+  busy,
+  onFail,
+  onCancel,
+}: {
+  busy: boolean
+  onFail: (reason: FailureReason) => void
+  onCancel: () => void
+}) {
+  const { t } = useTranslation()
+  const reasonId = useId()
+  const [reason, setReason] = useState<FailureReason>(FailureReason.nobody_home)
+  return (
+    <form
+      className="flex w-full flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onFail(reason)
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <label htmlFor={reasonId} className="text-sm font-medium">
+          {t('shipments.courier.reason')}
+        </label>
+        <select
+          id={reasonId}
+          className="select select-sm"
+          value={reason}
+          onChange={(event) => {
+            setReason(event.target.value as FailureReason)
+          }}
+        >
+          {Object.values(FailureReason).map((value) => (
+            <option key={value} value={value}>
+              {t(`shipments.reasons.${value}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <button type="submit" className="btn btn-error btn-sm" disabled={busy}>
+        {t('shipments.courier.confirmFailure')}
+      </button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
+        {t('shipments.cancel')}
+      </button>
+    </form>
+  )
+}

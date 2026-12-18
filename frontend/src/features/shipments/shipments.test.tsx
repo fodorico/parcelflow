@@ -1,0 +1,187 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { event, mockFetch, renderApp, shipment, user } from '../../test/api'
+
+const health = { 'GET /api/health': Response.json({ status: 'ok' }) }
+
+function bodyOf(fetchMock: ReturnType<typeof mockFetch>, key: string): unknown {
+  const call = fetchMock.mock.calls.find(([input, init]) => {
+    const href = input instanceof Request ? input.url : input instanceof URL ? input.href : input
+    return `${init?.method ?? 'GET'} ${new URL(href, 'http://localhost').pathname}` === key
+  })
+  const body = call?.[1]?.body
+  return typeof body === 'string' ? JSON.parse(body) : undefined
+}
+
+describe('shipments', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('a customer creates a shipment and sees it listed', async () => {
+    const created = shipment({ recipient: 'Pedro Gómez' })
+    let list = [shipment()]
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': () => Response.json(list),
+      'POST /api/shipments': () => {
+        list = [created, ...list]
+        return Response.json(created, { status: 201 })
+      },
+    })
+    renderApp('/app')
+
+    expect(await screen.findByRole('heading', { name: 'Lucía Prueba' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'New shipment' }))
+    await userEvent.type(screen.getByLabelText('Recipient'), 'Pedro Gómez')
+    await userEvent.type(screen.getByLabelText('Address'), 'Av. Santa Fe 900')
+    await userEvent.type(screen.getByLabelText('District'), 'Retiro')
+    await userEvent.type(screen.getByLabelText('City'), 'Ciudad de Buenos Aires')
+    await userEvent.click(screen.getByRole('button', { name: 'Create shipment' }))
+
+    expect(await screen.findByRole('heading', { name: 'Pedro Gómez' })).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 'POST /api/shipments')).toMatchObject({
+      recipient: 'Pedro Gómez',
+      address: 'Av. Santa Fe 900',
+      district: 'Retiro',
+      packages: 1,
+      window_start: '09:00',
+      window_end: '18:00',
+      phone: null,
+    })
+  })
+
+  it('the form explains what is missing', async () => {
+    mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([]),
+    })
+    renderApp('/app')
+
+    expect(await screen.findByText("You haven't sent anything yet.")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'New shipment' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Create shipment' }))
+
+    expect(screen.getAllByText('Required.')).toHaveLength(4)
+  })
+
+  it('a courier delivers a stop with who received it', async () => {
+    const id = crypto.randomUUID()
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'courier', full_name: 'Bruno Díaz' })),
+      'GET /api/shipments': Response.json([
+        shipment({ id, status: 'out_for_delivery', stop: 1, courier_id: 1 }),
+      ]),
+      [`POST /api/shipments/${id}/events`]: Response.json(shipment({ id, status: 'delivered' })),
+    })
+    renderApp('/courier')
+
+    expect(
+      await screen.findByRole('heading', { name: 'Stop 1 · Lucía Prueba' }),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Delivered' }))
+    await userEvent.type(screen.getByLabelText('Received by'), 'Lucía')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delivery' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `POST /api/shipments/${id}/events`)).toMatchObject({
+        action: 'deliver',
+        received_by: 'Lucía',
+      })
+    })
+  })
+
+  it('a courier says why a stop failed', async () => {
+    const id = crypto.randomUUID()
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shipments': Response.json([
+        shipment({ id, status: 'out_for_delivery', stop: 1, courier_id: 1 }),
+      ]),
+      [`POST /api/shipments/${id}/events`]: Response.json(shipment({ id, status: 'failed' })),
+    })
+    renderApp('/courier')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Not delivered' }))
+    await userEvent.selectOptions(screen.getByLabelText('Reason'), 'place_closed')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `POST /api/shipments/${id}/events`)).toMatchObject({
+        action: 'fail',
+        reason: 'place_closed',
+      })
+    })
+  })
+
+  it('an admin receives a shipment and assigns it to a courier with room', async () => {
+    const id = crypto.randomUUID()
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/users': Response.json([
+        user({ id: 7, role: 'courier', full_name: 'Bruno Díaz', capacity: 20 }),
+        user({ id: 8, role: 'courier', full_name: 'Full Courier', capacity: 1 }),
+        user({ id: 9, role: 'courier', full_name: 'Jane Roe', country_code: 'US' }),
+      ]),
+      'GET /api/shipments': Response.json([
+        shipment({ status: 'created', recipient: 'To receive' }),
+        shipment({ id, status: 'in_warehouse' }),
+      ]),
+      [`POST /api/shipments/${id}/assign`]: Response.json(shipment({ id, status: 'assigned' })),
+    })
+    renderApp('/admin')
+
+    expect(await screen.findByText('0 of 20 packages on board')).toBeInTheDocument()
+    expect(screen.queryByText('Jane Roe')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Mark as received' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'In the warehouse (1)' }))
+    const select = screen.getByLabelText('Courier')
+    expect(within(select).getByRole('option', { name: 'Full Courier (full)' })).toBeDisabled()
+    await userEvent.selectOptions(select, '7')
+    await userEvent.click(screen.getByRole('button', { name: 'Assign' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `POST /api/shipments/${id}/assign`)).toEqual({ courier_id: 7 })
+    })
+  })
+
+  it('the history shows who received it and the proof', async () => {
+    const delivered = shipment({
+      status: 'delivered',
+      history: [
+        event({ status: 'created' }),
+        event({
+          id: 'e9',
+          status: 'delivered',
+          by_role: 'courier',
+          received_by: 'Lucía',
+          has_photo: true,
+        }),
+      ],
+    })
+    mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([delivered]),
+    })
+    renderApp('/app')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Show history' }))
+
+    expect(screen.getByText('Received by Lucía')).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Photo of the delivery' })).toHaveAttribute(
+      'src',
+      `/api/shipments/${delivered.id}/events/e9/proofs/photo`,
+    )
+    expect(
+      screen.queryByRole('img', { name: 'Signature of the recipient' }),
+    ).not.toBeInTheDocument()
+  })
+})

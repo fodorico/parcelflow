@@ -4,6 +4,7 @@ import type {
   DemoLoginCreate,
   HealthRead,
   LoginCreate,
+  ShipmentRead,
   SignupCreate,
   UserRead,
 } from '../src/api/generated/model'
@@ -43,13 +44,67 @@ interface Options {
   /** Logged in from the start. */
   loggedInAs?: UserRead
   demo?: boolean
+  /** What GET /api/shipments answers. */
+  shipments?: ShipmentRead[]
+  /** What GET /api/users answers (the admin's courier list). */
+  couriers?: UserRead[]
+}
+
+export function shipment(overrides: Partial<ShipmentRead> = {}): ShipmentRead {
+  const status = overrides.status ?? 'created'
+  return {
+    id: '8f8e2a4e-0000-4000-8000-000000000001',
+    tracking_code: 'PF-ABCD2345',
+    customer_id: 1,
+    country_code: 'AR',
+    recipient: 'Lucía Prueba',
+    address: 'Av. Corrientes 1234',
+    district: 'San Nicolás',
+    city: 'Ciudad de Buenos Aires',
+    phone: null,
+    window_start: '09:00:00',
+    window_end: '13:00:00',
+    packages: 2,
+    notes: null,
+    courier_id: null,
+    stop: null,
+    price_minor: null,
+    currency: 'ARS',
+    status,
+    created_at: '2026-12-18T12:00:00Z',
+    history: [
+      {
+        id: '8f8e2a4e-0000-4000-8000-0000000000e1',
+        position: 1,
+        status,
+        at: '2026-12-18T12:00:00Z',
+        by_role: 'customer',
+        courier_id: null,
+        reason: null,
+        received_by: null,
+        latitude: null,
+        longitude: null,
+        accuracy_m: null,
+        has_photo: false,
+        has_signature: false,
+      },
+    ],
+    ...overrides,
+  }
 }
 
 /** Fakes the backend for one page, with an in-memory session, so e2e tests need no API or
  * database. */
 export async function mockApi(
   page: Page,
-  { healthy = true, users = [], loggedInAs, demo = true }: Options = {},
+  {
+    healthy = true,
+    users = [],
+    loggedInAs,
+    demo = true,
+    shipments = [],
+    couriers = [],
+  }: Options = {},
 ) {
   let current: UserRead | null = loggedInAs ?? null
   const accounts = [...users]
@@ -89,6 +144,8 @@ export async function mockApi(
     accounts.push(current)
     return route.fulfill({ status: 201, json: current })
   })
+  await page.route(/\/api\/shipments(\?.*)?$/, (route) => route.fulfill({ json: shipments }))
+  await page.route(/\/api\/users(\?.*)?$/, (route) => route.fulfill({ json: couriers }))
   await page.route('**/api/auth/logout', (route) => {
     current = null
     return route.fulfill({ status: 204 })

@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { mockApi, user } from './mock-api'
+import { mockApi, shipment, user } from './mock-api'
 
 async function expectNoViolations(page: Page) {
   const results = await new AxeBuilder({ page })
@@ -39,10 +39,37 @@ for (const theme of ['light', 'dark'] as const) {
       await expectNoViolations(page)
     })
 
-    test('a panel has no accessibility violations', async ({ page }) => {
-      await mockApi(page, { loggedInAs: user({ role: 'admin' }) })
+    test('the admin panel has no accessibility violations', async ({ page }) => {
+      await mockApi(page, {
+        loggedInAs: user({ role: 'admin' }),
+        shipments: [shipment(), shipment({ id: crypto.randomUUID(), status: 'in_warehouse' })],
+        couriers: [user({ id: 7, role: 'courier', full_name: 'Bruno Díaz', capacity: 20 })],
+      })
       await page.goto('/admin')
       await expect(page.getByRole('heading', { name: 'Hi, Ana Ruiz!' })).toBeVisible()
+      await page.getByRole('tab', { name: 'In the warehouse (1)' }).click()
+      await expect(page.getByLabel('Courier')).toBeVisible()
+      await expectNoViolations(page)
+    })
+
+    test('the customer panel has no accessibility violations', async ({ page }) => {
+      await mockApi(page, { loggedInAs: user(), shipments: [shipment()] })
+      await page.goto('/app')
+      await page.getByRole('button', { name: 'Show history' }).click()
+      await page.getByRole('button', { name: 'New shipment' }).click()
+      await page.getByRole('button', { name: 'Create shipment' }).click()
+      await expect(page.getByText('Required.').first()).toBeVisible()
+      await expectNoViolations(page)
+    })
+
+    test('the courier panel has no accessibility violations', async ({ page }) => {
+      await mockApi(page, {
+        loggedInAs: user({ role: 'courier' }),
+        shipments: [shipment({ status: 'out_for_delivery', stop: 1, courier_id: 1 })],
+      })
+      await page.goto('/courier')
+      await page.getByRole('button', { name: 'Delivered' }).click()
+      await expect(page.getByLabel('Received by')).toBeVisible()
       await expectNoViolations(page)
     })
 
