@@ -82,3 +82,12 @@ class DemoAccountRead(BaseModel):
 
 class ErrorRead(BaseModel):
     detail: ErrorCode
+
+
+class TokenRead(BaseModel):
+    """A session for a native client, which sends `access_token` as `Authorization: Bearer`."""
+
+    access_token: str
+    token_type: Literal["bearer"] = "bearer"
+    expires_at: datetime
+    user: UserRead
