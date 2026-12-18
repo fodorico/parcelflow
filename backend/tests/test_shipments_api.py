@@ -385,3 +385,21 @@ async def test_only_a_delivered_or_failed_mark_can_be_undone(
 
     assert response.status_code == 409
     assert response.json()["detail"] == "cannot_undo"
+
+
+async def test_the_admin_cant_overload_a_courier(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    small = await create_user("small@example.com", Role.COURIER, capacity=3)
+    first = await w.order(packages=2)
+    second = await w.order(packages=2)
+    for shipment in (first, second):
+        await w.admin(f"{shipment['id']}/receive")
+
+    fits = await w.admin(f"{first['id']}/assign", {"courier_id": small.id})
+    too_many = await w.admin(f"{second['id']}/assign", {"courier_id": small.id})
+
+    assert fits.status_code == 200
+    assert too_many.status_code == 409
+    assert too_many.json()["detail"] == "courier_full"

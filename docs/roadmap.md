@@ -51,7 +51,7 @@ Split into small PRs:
 
 ## 3. Operations
 
-- [x] API: admin receives, assigns and returns shipments; courier starts, delivers (who received
+- [x] API: admin receives, assigns (within the courier's vehicle capacity) and returns shipments; courier starts, delivers (who received
   it, optional location), fails with a reason, retries and undoes their last mark.
 - Admin screens in the web; rate management; user management.
 - Courier web app and Android app (Reparto): assigned jobs, status updates, proof of delivery

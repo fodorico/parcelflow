@@ -19,6 +19,7 @@ export const ErrorReadDetail = {
   event_id_taken: 'event_id_taken',
   invalid_transition: 'invalid_transition',
   courier_not_found: 'courier_not_found',
+  courier_full: 'courier_full',
   cannot_undo: 'cannot_undo',
   concurrent_change: 'concurrent_change',
 } as const

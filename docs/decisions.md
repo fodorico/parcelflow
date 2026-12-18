@@ -40,3 +40,4 @@
 | 2026-12-18 | Admins see and manage the shipments of their own country, and assign only active couriers of that country | Shipments never leave their country, and each demo country has its own admin |
 | 2026-12-18 | Shipments store `price_minor` + `currency` but the price stays empty until admin-defined rates exist | Money in minor units from the start; no made-up prices |
 | 2026-12-18 | A test compares the migrated database with the models | A hand-edited or missing migration fails CI instead of production |
+| 2026-12-18 | Couriers have an optional vehicle (motorbike, car, van), plate and capacity in packages; an assignment that doesn't fit answers `courier_full`; demo couriers ride a motorbike that takes 20 | Same rule as the Android app: every package on the route counts until it's delivered |

@@ -4,7 +4,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.countries import COUNTRIES, CountryCode
-from app.models import Role, User
+from app.models import Role, User, Vehicle
+
+# Every demo courier rides a motorbike that takes 20 packages per route.
+DEMO_VEHICLE = {"vehicle": Vehicle.MOTORBIKE, "plate": None, "capacity": 20}
+NO_VEHICLE = {"vehicle": None, "plate": None, "capacity": None}
 
 DEMO_NAMES: dict[CountryCode, dict[Role, str]] = {
     CountryCode.AR: {
@@ -43,6 +47,7 @@ async def seed_demo_accounts(session_factory: async_sessionmaker[AsyncSession]) 
             "language": COUNTRIES[code].default_language,
             "is_demo": True,
         }
+        | (DEMO_VEHICLE if role == Role.COURIER else NO_VEHICLE)
         for code, names in DEMO_NAMES.items()
         for role, name in names.items()
     ]

@@ -224,7 +224,8 @@ async def assign_shipment(
     shipment_id: uuid.UUID, body: AssignmentCreate, user: AdminUser, db: DbSession
 ) -> ShipmentRead:
     """Put a shipment in the warehouse last on a courier's route (admins only). The courier must
-    be an active courier of the same country."""
+    be an active courier of the same country, with room in the vehicle for its packages (every
+    package on the route counts until it's delivered)."""
     shipment = await _get_for_update(db, user, shipment_id)
     _require(shipment, ShipmentStatus.IN_WAREHOUSE)
     courier = await db.get(User, body.courier_id)
@@ -237,6 +238,14 @@ async def assign_shipment(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "courier_not_found")
     # Lock the courier's row too, so two assignments to the same route get different stops.
     await db.scalar(select(User.id).where(User.id == courier.id).with_for_update())
+    if courier.capacity is not None:
+        on_board = await db.scalar(
+            select(func.coalesce(func.sum(Shipment.packages), 0)).where(
+                Shipment.courier_id == courier.id, Shipment.status != ShipmentStatus.DELIVERED
+            )
+        )
+        if (on_board or 0) + shipment.packages > courier.capacity:
+            raise HTTPException(status.HTTP_409_CONFLICT, "courier_full")
     last_stop = await db.scalar(
         select(func.max(Shipment.stop)).where(Shipment.courier_id == courier.id)
     )

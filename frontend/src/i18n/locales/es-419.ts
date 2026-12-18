@@ -115,6 +115,7 @@ export const es419: Translation = {
     event_id_taken: 'Ese identificador de cambio ya está en uso.',
     invalid_transition: 'Este envío no puede hacer ese cambio en su estado actual.',
     courier_not_found: 'No hay un repartidor activo con ese identificador en este país.',
+    courier_full: 'El vehículo de este repartidor no tiene lugar para estos paquetes.',
     cannot_undo: 'Solo se puede deshacer tu última marca de entregado o no entregado.',
     concurrent_change: 'Alguien cambió este envío al mismo tiempo. Probá de nuevo.',
     invalidData: 'Algunos campos no son válidos. Revisalos y volvé a intentar.',

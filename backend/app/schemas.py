@@ -13,7 +13,7 @@ from pydantic import (
 )
 
 from app.countries import CountryCode, CurrencyCode, Language
-from app.models import FailureReason, Role, ShipmentStatus
+from app.models import FailureReason, Role, ShipmentStatus, Vehicle
 
 # Error codes in `detail`: the frontend shows a translated message for each.
 ErrorCode = Literal[
@@ -28,6 +28,7 @@ ErrorCode = Literal[
     "event_id_taken",
     "invalid_transition",
     "courier_not_found",
+    "courier_full",
     "cannot_undo",
     "concurrent_change",
 ]
@@ -39,6 +40,17 @@ class HealthRead(BaseModel):
 
 def _lowercase(value: str) -> str:
     return value.lower()
+
+
+def _text(max_length: int) -> StringConstraints:
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
+
+
+Text40 = Annotated[str, _text(40)]
+Text120 = Annotated[str, _text(120)]
+Text200 = Annotated[str, _text(200)]
+Text500 = Annotated[str, _text(500)]
+Text16 = Annotated[str, _text(16)]
 
 
 Email = Annotated[EmailStr, AfterValidator(_lowercase)]
@@ -72,6 +84,16 @@ class UserCreate(SignupCreate):
     """An admin creates an account with any role (couriers and admins can't sign up)."""
 
     role: Role
+    # Couriers only.
+    vehicle: Vehicle | None = None
+    plate: Text16 | None = None
+    capacity: int | None = Field(default=None, ge=1, le=10_000)
+
+    @model_validator(mode="after")
+    def _vehicle_only_for_couriers(self) -> Self:
+        if self.role != Role.COURIER and (self.vehicle or self.plate or self.capacity):
+            raise ValueError("only couriers have a vehicle")
+        return self
 
 
 class UserRead(BaseModel):
@@ -85,6 +107,9 @@ class UserRead(BaseModel):
     language: Language
     is_active: bool
     is_demo: bool
+    vehicle: Vehicle | None
+    plate: str | None
+    capacity: int | None
     created_at: datetime
 
 
@@ -107,16 +132,6 @@ class TokenRead(BaseModel):
     token_type: Literal["bearer"] = "bearer"
     expires_at: datetime
     user: UserRead
-
-
-def _text(max_length: int) -> StringConstraints:
-    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
-
-
-Text40 = Annotated[str, _text(40)]
-Text120 = Annotated[str, _text(120)]
-Text200 = Annotated[str, _text(200)]
-Text500 = Annotated[str, _text(500)]
 
 
 class ShipmentCreate(BaseModel):

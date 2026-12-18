@@ -145,6 +145,7 @@
               "event_id_taken",
               "invalid_transition",
               "courier_not_found",
+              "courier_full",
               "cannot_undo",
               "concurrent_change"
             ],
@@ -696,6 +697,19 @@
       "UserCreate": {
         "description": "An admin creates an account with any role (couriers and admins can't sign up).",
         "properties": {
+          "capacity": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
           "country_code": {
             "$ref": "#/components/schemas/CountryCode"
           },
@@ -719,8 +733,31 @@
             "title": "Password",
             "type": "string"
           },
+          "plate": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Vehicle"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -736,6 +773,17 @@
       },
       "UserRead": {
         "properties": {
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
           "country_code": {
             "$ref": "#/components/schemas/CountryCode"
           },
@@ -767,8 +815,29 @@
           "language": {
             "$ref": "#/components/schemas/Language"
           },
+          "plate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plate"
+          },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Vehicle"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -780,6 +849,9 @@
           "language",
           "is_active",
           "is_demo",
+          "vehicle",
+          "plate",
+          "capacity",
           "created_at"
         ],
         "title": "UserRead",
@@ -824,6 +896,15 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "Vehicle": {
+        "enum": [
+          "motorbike",
+          "car",
+          "van"
+        ],
+        "title": "Vehicle",
+        "type": "string"
       }
     },
     "securitySchemes": {
@@ -1437,7 +1518,7 @@
     },
     "/api/shipments/{shipment_id}/assign": {
       "post": {
-        "description": "Put a shipment in the warehouse last on a courier's route (admins only). The courier must\nbe an active courier of the same country.",
+        "description": "Put a shipment in the warehouse last on a courier's route (admins only). The courier must\nbe an active courier of the same country, with room in the vehicle for its packages (every\npackage on the route counts until it's delivered).",
         "operationId": "assign_shipment",
         "parameters": [
           {

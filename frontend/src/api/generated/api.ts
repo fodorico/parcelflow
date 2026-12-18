@@ -1299,7 +1299,8 @@ export const getAssignShipmentUrl = (shipmentId: string) => {
 
 /**
  * Put a shipment in the warehouse last on a courier's route (admins only). The courier must
- * be an active courier of the same country.
+ * be an active courier of the same country, with room in the vehicle for its packages (every
+ * package on the route counts until it's delivered).
  * @summary Assign Shipment
  */
 export const assignShipment = async (

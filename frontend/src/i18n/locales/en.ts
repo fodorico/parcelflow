@@ -112,6 +112,7 @@ export const en = {
     event_id_taken: 'That change id is already in use.',
     invalid_transition: "This shipment can't make that change in its current status.",
     courier_not_found: "There's no active courier with that id in this country.",
+    courier_full: "This courier's vehicle has no room for these packages.",
     cannot_undo: 'Only your own last delivered or failed mark can be undone.',
     concurrent_change: 'Someone changed this shipment at the same time. Try again.',
     invalidData: 'Some fields are not valid. Check them and try again.',

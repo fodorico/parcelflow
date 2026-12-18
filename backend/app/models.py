@@ -42,8 +42,17 @@ def _enum(enum: type[StrEnum], length: int) -> Enum:
     )
 
 
+class Vehicle(StrEnum):
+    MOTORBIKE = "motorbike"
+    CAR = "car"
+    VAN = "van"
+
+
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("capacity IS NULL OR capacity >= 1", name="capacity_positive"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # Always stored lowercase, so lookups and the unique index ignore case.
@@ -56,6 +65,10 @@ class User(Base):
     language: Mapped[Language] = mapped_column(_enum(Language, 8))
     is_active: Mapped[bool] = mapped_column(default=True)
     is_demo: Mapped[bool] = mapped_column(default=False)
+    # Couriers only: what they drive and how many packages fit in one route (no limit if None).
+    vehicle: Mapped[Vehicle | None] = mapped_column(_enum(Vehicle, 16))
+    plate: Mapped[str | None] = mapped_column(String(16))
+    capacity: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
