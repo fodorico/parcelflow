@@ -1,0 +1,405 @@
+"""Shipments from the customer's order to the door: each role sees its slice and moves it on."""
+
+import uuid
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from httpx import AsyncClient
+
+from app.countries import CountryCode
+from app.models import Role, User
+from tests.conftest import PASSWORD
+
+CreateUser = Callable[..., Awaitable[User]]
+
+ORDER = {
+    "recipient": "Lucía Prueba",
+    "address": "Av. Corrientes 1234",
+    "district": "San Nicolás",
+    "city": "Ciudad de Buenos Aires",
+    "phone": "+54 11 5555-0000",
+    "window_start": "09:00:00",
+    "window_end": "13:00:00",
+    "packages": 2,
+    "notes": "Timbre 4B",
+}
+
+
+async def token(client: AsyncClient, email: str) -> dict[str, str]:
+    response = await client.post("/api/auth/token", json={"email": email, "password": PASSWORD})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+class World:
+    """One customer, two couriers and an admin in Argentina, plus an admin in Spain."""
+
+    def __init__(self, client: AsyncClient, users: dict[str, User], headers: dict[str, Any]):
+        self.client = client
+        self.users = users
+        self.h = headers
+
+    async def order(self, **changes: Any) -> dict[str, Any]:
+        response = await self.client.post(
+            "/api/shipments", json=ORDER | changes, headers=self.h["customer"]
+        )
+        assert response.status_code == 201, response.text
+        return dict(response.json())
+
+    async def admin(self, path: str, json: Any = None) -> Any:
+        return await self.client.post(f"/api/shipments/{path}", json=json, headers=self.h["admin"])
+
+    async def act(self, shipment_id: str, action: str, **fields: Any) -> Any:
+        body = {"id": str(uuid.uuid4()), "action": action} | fields
+        return await self.client.post(
+            f"/api/shipments/{shipment_id}/events", json=body, headers=self.h["courier"]
+        )
+
+    async def on_route(self, **changes: Any) -> dict[str, Any]:
+        """A shipment received and assigned to the first courier."""
+        shipment = await self.order(**changes)
+        assert (await self.admin(f"{shipment['id']}/receive")).status_code == 200
+        response = await self.admin(
+            f"{shipment['id']}/assign", {"courier_id": self.users["courier"].id}
+        )
+        assert response.status_code == 200, response.text
+        return dict(response.json())
+
+
+async def world(client: AsyncClient, create_user: CreateUser) -> World:
+    users = {
+        "customer": await create_user("customer@example.com", Role.CUSTOMER),
+        "other_customer": await create_user("other@example.com", Role.CUSTOMER),
+        "courier": await create_user("courier@example.com", Role.COURIER),
+        "other_courier": await create_user("courier2@example.com", Role.COURIER),
+        "admin": await create_user("admin@example.com", Role.ADMIN),
+        "spain_admin": await create_user(
+            "admin.es@example.com", Role.ADMIN, country_code=CountryCode.ES
+        ),
+        "spain_courier": await create_user(
+            "courier.es@example.com", Role.COURIER, country_code=CountryCode.ES
+        ),
+    }
+    headers = {name: await token(client, user.email) for name, user in users.items()}
+    return World(client, users, headers)
+
+
+async def test_a_customer_creates_a_shipment_in_their_country_currency(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+
+    shipment = await w.order()
+
+    assert shipment["status"] == "created"
+    assert shipment["country_code"] == "AR"
+    assert shipment["currency"] == "ARS"
+    assert shipment["tracking_code"].startswith("PF-")
+    assert shipment["courier_id"] is None
+    assert [e["status"] for e in shipment["history"]] == ["created"]
+    assert shipment["history"][0]["by_role"] == "customer"
+
+
+async def test_creating_twice_with_the_same_id_returns_the_same_shipment(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment_id = str(uuid.uuid4())
+
+    first = await w.order(id=shipment_id)
+    again = await client.post(
+        "/api/shipments", json=ORDER | {"id": shipment_id}, headers=w.h["customer"]
+    )
+    mine = await client.get("/api/shipments", headers=w.h["customer"])
+
+    assert again.status_code == 200
+    assert again.json()["tracking_code"] == first["tracking_code"]
+    assert len(mine.json()) == 1
+
+
+async def test_another_customer_cant_reuse_a_shipment_id(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.order()
+
+    response = await client.post(
+        "/api/shipments", json=ORDER | {"id": shipment["id"]}, headers=w.h["other_customer"]
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "shipment_id_taken"
+
+
+async def test_an_order_needs_its_window_in_order(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+
+    response = await client.post(
+        "/api/shipments",
+        json=ORDER | {"window_start": "14:00:00", "window_end": "10:00:00"},
+        headers=w.h["customer"],
+    )
+
+    assert response.status_code == 422
+
+
+async def test_only_customers_create_shipments(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+
+    response = await client.post("/api/shipments", json=ORDER, headers=w.h["courier"])
+
+    assert response.status_code == 403
+
+
+async def test_each_role_sees_its_own_slice(client: AsyncClient, create_user: CreateUser) -> None:
+    w = await world(client, create_user)
+    assigned = await w.on_route()
+    waiting = await w.order()
+
+    def ids(response: Any) -> set[str]:
+        return {s["id"] for s in response.json()}
+
+    get = client.get
+    assert ids(await get("/api/shipments", headers=w.h["customer"])) == {
+        assigned["id"],
+        waiting["id"],
+    }
+    assert ids(await get("/api/shipments", headers=w.h["other_customer"])) == set()
+    assert ids(await get("/api/shipments", headers=w.h["courier"])) == {assigned["id"]}
+    assert ids(await get("/api/shipments", headers=w.h["other_courier"])) == set()
+    assert ids(await get("/api/shipments", headers=w.h["admin"])) == {
+        assigned["id"],
+        waiting["id"],
+    }
+    assert ids(await get("/api/shipments", headers=w.h["spain_admin"])) == set()
+    other = await get(f"/api/shipments/{waiting['id']}", headers=w.h["other_customer"])
+    assert other.status_code == 404
+    assert other.json()["detail"] == "shipment_not_found"
+
+
+async def test_the_courier_route_comes_in_stop_order(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    first = await w.on_route(recipient="Primera")
+    second = await w.on_route(recipient="Segunda")
+
+    route = (await client.get("/api/shipments", headers=w.h["courier"])).json()
+
+    assert [(s["id"], s["stop"]) for s in route] == [(first["id"], 1), (second["id"], 2)]
+    assert first["status"] == "assigned"
+    assert [e["status"] for e in first["history"]] == ["created", "in_warehouse", "assigned"]
+
+
+async def test_the_admin_can_only_assign_from_the_warehouse(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.order()
+
+    response = await w.admin(f"{shipment['id']}/assign", {"courier_id": w.users["courier"].id})
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "invalid_transition"
+
+
+async def test_the_admin_assigns_only_couriers_of_the_same_country(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.order()
+    await w.admin(f"{shipment['id']}/receive")
+
+    for user in ("spain_courier", "customer", "admin"):
+        response = await w.admin(f"{shipment['id']}/assign", {"courier_id": w.users[user].id})
+        assert response.status_code == 404, user
+        assert response.json()["detail"] == "courier_not_found"
+
+
+async def test_an_admin_of_another_country_cant_touch_the_shipment(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.order()
+
+    response = await client.post(
+        f"/api/shipments/{shipment['id']}/receive", headers=w.h["spain_admin"]
+    )
+
+    assert response.status_code == 404
+
+
+async def test_a_courier_delivers_with_proof(client: AsyncClient, create_user: CreateUser) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+
+    assert (await w.act(shipment["id"], "start")).json()["status"] == "out_for_delivery"
+    response = await w.act(
+        shipment["id"],
+        "deliver",
+        received_by="Lucía Prueba",
+        location={"latitude": -34.6037, "longitude": -58.3816, "accuracy_m": 12.5},
+    )
+
+    assert response.status_code == 200
+    delivered = response.json()
+    assert delivered["status"] == "delivered"
+    last = delivered["history"][-1]
+    assert last["received_by"] == "Lucía Prueba"
+    assert last["latitude"] == -34.6037
+    assert last["by_role"] == "courier"
+    assert last["courier_id"] == w.users["courier"].id
+    seen_by_customer = await client.get(f"/api/shipments/{shipment['id']}", headers=w.h["customer"])
+    assert seen_by_customer.json()["status"] == "delivered"
+
+
+async def test_a_retried_action_is_applied_once(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    body = {"id": str(uuid.uuid4()), "action": "start"}
+    path = f"/api/shipments/{shipment['id']}/events"
+
+    first = await client.post(path, json=body, headers=w.h["courier"])
+    again = await client.post(path, json=body, headers=w.h["courier"])
+
+    assert first.status_code == again.status_code == 200
+    assert len(again.json()["history"]) == len(first.json()["history"]) == 4
+
+
+async def test_an_event_id_cant_be_reused_on_another_shipment(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    one = await w.on_route()
+    two = await w.on_route()
+    body = {"id": str(uuid.uuid4()), "action": "start"}
+
+    await client.post(f"/api/shipments/{one['id']}/events", json=body, headers=w.h["courier"])
+    response = await client.post(
+        f"/api/shipments/{two['id']}/events", json=body, headers=w.h["courier"]
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "event_id_taken"
+
+
+async def test_actions_follow_the_status_machine(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+
+    early = await w.act(shipment["id"], "deliver", received_by="Lucía")
+
+    assert early.status_code == 409
+    assert early.json()["detail"] == "invalid_transition"
+
+
+async def test_a_failure_needs_a_reason_and_a_delivery_needs_who_received_it(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    await w.act(shipment["id"], "start")
+
+    assert (await w.act(shipment["id"], "fail")).status_code == 422
+    assert (await w.act(shipment["id"], "deliver")).status_code == 422
+    located_failure = await w.act(
+        shipment["id"], "fail", reason="nobody_home", location={"latitude": 0, "longitude": 0}
+    )
+    assert located_failure.status_code == 422
+
+
+async def test_a_courier_cant_act_on_another_route(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+
+    response = await client.post(
+        f"/api/shipments/{shipment['id']}/events",
+        json={"id": str(uuid.uuid4()), "action": "start"},
+        headers=w.h["other_courier"],
+    )
+
+    assert response.status_code == 404
+
+
+async def test_a_failed_delivery_can_be_retried_or_returned_to_the_warehouse(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    await w.act(shipment["id"], "start")
+    failed = await w.act(shipment["id"], "fail", reason="nobody_home")
+    assert failed.json()["history"][-1]["reason"] == "nobody_home"
+
+    retried = await w.act(shipment["id"], "retry")
+    assert retried.json()["status"] == "out_for_delivery"
+    await w.act(shipment["id"], "fail", reason="refused")
+
+    returned = await w.admin(f"{shipment['id']}/return")
+    assert returned.status_code == 200
+    body = returned.json()
+    assert (body["status"], body["courier_id"], body["stop"]) == ("in_warehouse", None, None)
+    assert body["history"][-1]["courier_id"] == w.users["courier"].id
+    route = await client.get("/api/shipments", headers=w.h["courier"])
+    assert route.json() == []
+
+
+async def test_a_courier_undoes_their_last_mark(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    await w.act(shipment["id"], "start")
+    delivered = (await w.act(shipment["id"], "deliver", received_by="Lucía")).json()
+    mark = delivered["history"][-1]["id"]
+    path = f"/api/shipments/{shipment['id']}/events/{mark}"
+
+    undone = await client.delete(path, headers=w.h["courier"])
+    again = await client.delete(path, headers=w.h["courier"])
+
+    assert undone.status_code == again.status_code == 200
+    assert undone.json()["status"] == "out_for_delivery"
+    assert len(again.json()["history"]) == 4
+
+
+async def test_only_a_delivered_or_failed_mark_can_be_undone(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    started = (await w.act(shipment["id"], "start")).json()
+
+    response = await client.delete(
+        f"/api/shipments/{shipment['id']}/events/{started['history'][-1]['id']}",
+        headers=w.h["courier"],
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "cannot_undo"
+
+
+async def test_the_admin_cant_overload_a_courier(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    small = await create_user("small@example.com", Role.COURIER, capacity=3)
+    first = await w.order(packages=2)
+    second = await w.order(packages=2)
+    for shipment in (first, second):
+        await w.admin(f"{shipment['id']}/receive")
+
+    fits = await w.admin(f"{first['id']}/assign", {"courier_id": small.id})
+    too_many = await w.admin(f"{second['id']}/assign", {"courier_id": small.id})
+
+    assert fits.status_code == 200
+    assert too_many.status_code == 409
+    assert too_many.json()["detail"] == "courier_full"

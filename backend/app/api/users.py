@@ -33,6 +33,9 @@ async def create_user(body: UserCreate, _: AdminUser, db: DbSession) -> UserRead
         role=body.role,
         country_code=body.country_code,
         language=body.language,
+        vehicle=body.vehicle,
+        plate=body.plate,
+        capacity=body.capacity,
     )
     db.add(user)
     try:

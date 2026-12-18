@@ -1,0 +1,327 @@
+"""Shipments: customers create them, admins receive and assign them, couriers deliver them.
+
+Each role sees its own slice: a customer what they sent, a courier their route, an admin every
+shipment of their country. A shipment someone can't see answers 404, as if it didn't exist.
+"""
+
+import secrets
+import uuid
+from collections.abc import Sequence
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import Select, delete, func, select
+from sqlalchemy.exc import IntegrityError
+
+from app.auth import AdminUser, CurrentUser, DbSession, require_roles
+from app.countries import COUNTRIES
+from app.models import Role, Shipment, ShipmentEvent, ShipmentStatus, User
+from app.schemas import (
+    AssignmentCreate,
+    CourierActionCreate,
+    ErrorRead,
+    ShipmentCreate,
+    ShipmentEventRead,
+    ShipmentRead,
+)
+
+router = APIRouter(
+    prefix="/api/shipments",
+    tags=["shipments"],
+    responses={401: {"model": ErrorRead}, 403: {"model": ErrorRead}},
+)
+
+CustomerUser = Annotated[User, Depends(require_roles(Role.CUSTOMER))]
+CourierUser = Annotated[User, Depends(require_roles(Role.COURIER))]
+
+NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"model": ErrorRead}}
+CONFLICT: dict[int | str, dict[str, Any]] = {409: {"model": ErrorRead}}
+
+# What a courier action does, from which statuses (the same machine as the Android app).
+COURIER_ACTIONS: dict[str, tuple[set[ShipmentStatus], ShipmentStatus]] = {
+    "start": ({ShipmentStatus.ASSIGNED}, ShipmentStatus.OUT_FOR_DELIVERY),
+    "retry": ({ShipmentStatus.FAILED}, ShipmentStatus.OUT_FOR_DELIVERY),
+    "deliver": ({ShipmentStatus.OUT_FOR_DELIVERY}, ShipmentStatus.DELIVERED),
+    "fail": ({ShipmentStatus.OUT_FOR_DELIVERY}, ShipmentStatus.FAILED),
+}
+
+# No 0/O or 1/I, so a code read over the phone can't be misheard.
+_TRACKING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _tracking_code() -> str:
+    return "PF-" + "".join(secrets.choice(_TRACKING_ALPHABET) for _ in range(8))
+
+
+def _visible_to(query: Select[Shipment], user: User) -> Select[Shipment]:
+    if user.role == Role.CUSTOMER:
+        return query.where(Shipment.customer_id == user.id)
+    if user.role == Role.COURIER:
+        return query.where(Shipment.courier_id == user.id)
+    return query.where(Shipment.country_code == user.country_code)
+
+
+async def _read(db: DbSession, shipments: Sequence[Shipment]) -> list[ShipmentRead]:
+    ids = [shipment.id for shipment in shipments]
+    events: dict[uuid.UUID, list[ShipmentEventRead]] = {id_: [] for id_ in ids}
+    if ids:
+        query = (
+            select(ShipmentEvent)
+            .where(ShipmentEvent.shipment_id.in_(ids))
+            .order_by(ShipmentEvent.shipment_id, ShipmentEvent.position)
+        )
+        for event in await db.scalars(query):
+            events[event.shipment_id].append(ShipmentEventRead.model_validate(event))
+    return [
+        ShipmentRead.model_validate(
+            {
+                **{c.key: getattr(s, c.key) for c in Shipment.__table__.columns},
+                "history": events[s.id],
+            }
+        )
+        for s in shipments
+    ]
+
+
+async def _get_for_update(db: DbSession, user: User, shipment_id: uuid.UUID) -> Shipment:
+    """The shipment, locked until commit, so two changes to it run one after the other."""
+    query = _visible_to(select(Shipment).where(Shipment.id == shipment_id), user)
+    shipment = await db.scalar(query.with_for_update())
+    if shipment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "shipment_not_found")
+    return shipment
+
+
+async def _last_event(db: DbSession, shipment_id: uuid.UUID) -> ShipmentEvent | None:
+    query = (
+        select(ShipmentEvent)
+        .where(ShipmentEvent.shipment_id == shipment_id)
+        .order_by(ShipmentEvent.position.desc())
+        .limit(1)
+    )
+    return await db.scalar(query)
+
+
+async def _add_event(
+    db: DbSession,
+    shipment: Shipment,
+    new_status: ShipmentStatus,
+    user: User,
+    event_id: uuid.UUID | None = None,
+    **fields: object,
+) -> None:
+    last = await _last_event(db, shipment.id)
+    db.add(
+        ShipmentEvent(
+            id=event_id or uuid.uuid4(),
+            shipment_id=shipment.id,
+            position=(last.position if last else 0) + 1,
+            status=new_status,
+            by_role=user.role,
+            by_user_id=user.id,
+            **fields,
+        )
+    )
+    shipment.status = new_status
+
+
+async def _commit(db: DbSession) -> None:
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "concurrent_change") from None
+
+
+def _require(shipment: Shipment, *allowed: ShipmentStatus) -> None:
+    if shipment.status not in allowed:
+        raise HTTPException(status.HTTP_409_CONFLICT, "invalid_transition")
+
+
+@router.get("")
+async def list_shipments(
+    user: CurrentUser, db: DbSession, status: ShipmentStatus | None = None
+) -> list[ShipmentRead]:
+    """The caller's shipments: a courier's route in stop order, otherwise newest first."""
+    query = _visible_to(select(Shipment), user)
+    if status:
+        query = query.where(Shipment.status == status)
+    if user.role == Role.COURIER:
+        query = query.order_by(Shipment.stop, Shipment.created_at)
+    else:
+        query = query.order_by(Shipment.created_at.desc(), Shipment.id)
+    return await _read(db, list(await db.scalars(query)))
+
+
+@router.get("/{shipment_id}", responses=NOT_FOUND)
+async def get_shipment(shipment_id: uuid.UUID, user: CurrentUser, db: DbSession) -> ShipmentRead:
+    shipment = await db.scalar(
+        _visible_to(select(Shipment).where(Shipment.id == shipment_id), user)
+    )
+    if shipment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "shipment_not_found")
+    return (await _read(db, [shipment]))[0]
+
+
+@router.post("", status_code=status.HTTP_201_CREATED, responses=CONFLICT)
+async def create_shipment(
+    body: ShipmentCreate, user: CustomerUser, db: DbSession, response: Response
+) -> ShipmentRead:
+    """A customer sends a package. Sending the same `id` again returns the same shipment."""
+    if body.id is not None:
+        existing = await db.get(Shipment, body.id)
+        if existing is not None:
+            if existing.customer_id != user.id:
+                raise HTTPException(status.HTTP_409_CONFLICT, "shipment_id_taken")
+            response.status_code = status.HTTP_200_OK
+            return (await _read(db, [existing]))[0]
+    fields = body.model_dump(exclude={"id"})
+    for _ in range(3):
+        shipment = Shipment(
+            id=body.id or uuid.uuid4(),
+            tracking_code=_tracking_code(),
+            customer_id=user.id,
+            country_code=user.country_code,
+            currency=COUNTRIES[user.country_code].currency,
+            status=ShipmentStatus.CREATED,
+            **fields,
+        )
+        db.add(shipment)
+        db.add(
+            ShipmentEvent(
+                id=uuid.uuid4(),
+                shipment_id=shipment.id,
+                position=1,
+                status=ShipmentStatus.CREATED,
+                by_role=user.role,
+                by_user_id=user.id,
+            )
+        )
+        try:
+            await db.commit()
+        except IntegrityError:
+            # A tracking code already in use, or the same id sent twice at once: try again.
+            await db.rollback()
+            if body.id is not None and await db.get(Shipment, body.id) is not None:
+                raise HTTPException(status.HTTP_409_CONFLICT, "concurrent_change") from None
+            continue
+        return (await _read(db, [shipment]))[0]
+    raise HTTPException(status.HTTP_409_CONFLICT, "concurrent_change")
+
+
+@router.post("/{shipment_id}/receive", responses=NOT_FOUND | CONFLICT)
+async def receive_shipment(shipment_id: uuid.UUID, user: AdminUser, db: DbSession) -> ShipmentRead:
+    """The package reached the warehouse (admins only)."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    _require(shipment, ShipmentStatus.CREATED)
+    await _add_event(db, shipment, ShipmentStatus.IN_WAREHOUSE, user)
+    await _commit(db)
+    return (await _read(db, [shipment]))[0]
+
+
+@router.post("/{shipment_id}/assign", responses=NOT_FOUND | CONFLICT)
+async def assign_shipment(
+    shipment_id: uuid.UUID, body: AssignmentCreate, user: AdminUser, db: DbSession
+) -> ShipmentRead:
+    """Put a shipment in the warehouse last on a courier's route (admins only). The courier must
+    be an active courier of the same country, with room in the vehicle for its packages (every
+    package on the route counts until it's delivered)."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    _require(shipment, ShipmentStatus.IN_WAREHOUSE)
+    courier = await db.get(User, body.courier_id)
+    if (
+        courier is None
+        or courier.role != Role.COURIER
+        or not courier.is_active
+        or courier.country_code != shipment.country_code
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "courier_not_found")
+    # Lock the courier's row too, so two assignments to the same route get different stops.
+    await db.scalar(select(User.id).where(User.id == courier.id).with_for_update())
+    if courier.capacity is not None:
+        on_board = await db.scalar(
+            select(func.coalesce(func.sum(Shipment.packages), 0)).where(
+                Shipment.courier_id == courier.id, Shipment.status != ShipmentStatus.DELIVERED
+            )
+        )
+        if (on_board or 0) + shipment.packages > courier.capacity:
+            raise HTTPException(status.HTTP_409_CONFLICT, "courier_full")
+    last_stop = await db.scalar(
+        select(func.max(Shipment.stop)).where(Shipment.courier_id == courier.id)
+    )
+    shipment.courier_id = courier.id
+    shipment.stop = (last_stop or 0) + 1
+    await _add_event(db, shipment, ShipmentStatus.ASSIGNED, user, courier_id=courier.id)
+    await _commit(db)
+    return (await _read(db, [shipment]))[0]
+
+
+@router.post("/{shipment_id}/return", responses=NOT_FOUND | CONFLICT)
+async def return_shipment(shipment_id: uuid.UUID, user: AdminUser, db: DbSession) -> ShipmentRead:
+    """Take a shipment off a route, not started yet or failed, back to the warehouse (admins
+    only)."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    _require(shipment, ShipmentStatus.ASSIGNED, ShipmentStatus.FAILED)
+    courier_id = shipment.courier_id
+    shipment.courier_id = None
+    shipment.stop = None
+    await _add_event(db, shipment, ShipmentStatus.IN_WAREHOUSE, user, courier_id=courier_id)
+    await _commit(db)
+    return (await _read(db, [shipment]))[0]
+
+
+@router.post("/{shipment_id}/events", responses=NOT_FOUND | CONFLICT)
+async def record_courier_action(
+    shipment_id: uuid.UUID, body: CourierActionCreate, user: CourierUser, db: DbSession
+) -> ShipmentRead:
+    """The courier starts, delivers, fails or retries a stop on their route. Sending the same `id`
+    again returns the shipment as it is, so a phone can retry after losing the connection."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    existing = await db.get(ShipmentEvent, body.id)
+    if existing is not None:
+        if existing.shipment_id != shipment.id:
+            raise HTTPException(status.HTTP_409_CONFLICT, "event_id_taken")
+        return (await _read(db, [shipment]))[0]
+    allowed, new_status = COURIER_ACTIONS[body.action]
+    _require(shipment, *allowed)
+    location = body.location
+    await _add_event(
+        db,
+        shipment,
+        new_status,
+        user,
+        event_id=body.id,
+        courier_id=user.id,
+        reason=body.reason,
+        received_by=body.received_by,
+        latitude=location.latitude if location else None,
+        longitude=location.longitude if location else None,
+        accuracy_m=location.accuracy_m if location else None,
+    )
+    await _commit(db)
+    return (await _read(db, [shipment]))[0]
+
+
+@router.delete("/{shipment_id}/events/{event_id}", responses=NOT_FOUND | CONFLICT)
+async def undo_courier_action(
+    shipment_id: uuid.UUID, event_id: uuid.UUID, user: CourierUser, db: DbSession
+) -> ShipmentRead:
+    """The courier takes back their own last delivered or failed mark, made by mistake. Asking
+    again once it's gone returns the shipment as it is."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    event = await db.get(ShipmentEvent, event_id)
+    if event is None or event.shipment_id != shipment.id:
+        return (await _read(db, [shipment]))[0]
+    last = await _last_event(db, shipment.id)
+    if (
+        last is None
+        or last.id != event.id
+        or event.by_user_id != user.id
+        or event.status not in {ShipmentStatus.DELIVERED, ShipmentStatus.FAILED}
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "cannot_undo")
+    await db.execute(delete(ShipmentEvent).where(ShipmentEvent.id == event.id))
+    previous = await _last_event(db, shipment.id)
+    shipment.status = previous.status if previous else ShipmentStatus.CREATED
+    await _commit(db)
+    return (await _read(db, [shipment]))[0]

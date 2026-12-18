@@ -20,6 +20,9 @@ export function user(overrides: Partial<UserRead> = {}): UserRead {
     language: 'en',
     is_active: true,
     is_demo: false,
+    vehicle: null,
+    plate: null,
+    capacity: null,
     created_at: '2026-11-09T00:00:00Z',
     ...overrides,
   }

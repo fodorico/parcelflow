@@ -66,3 +66,29 @@ async def test_only_admins_manage_users(client: AsyncClient, create_user: Create
         response = await client.post("/api/users", json=COURIER)
         assert response.status_code == 403
         assert response.json() == {"detail": "forbidden"}
+
+
+async def test_an_admin_gives_a_courier_a_vehicle(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    await create_user("admin@example.com", Role.ADMIN)
+    await log_in(client, "admin@example.com")
+
+    response = await client.post(
+        "/api/users", json=COURIER | {"vehicle": "van", "plate": "AE789JK", "capacity": 120}
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert (body["vehicle"], body["plate"], body["capacity"]) == ("van", "AE789JK", 120)
+
+
+async def test_only_couriers_have_a_vehicle(client: AsyncClient, create_user: CreateUser) -> None:
+    await create_user("admin@example.com", Role.ADMIN)
+    await log_in(client, "admin@example.com")
+
+    response = await client.post(
+        "/api/users", json=COURIER | {"role": "customer", "vehicle": "car"}
+    )
+
+    assert response.status_code == 422

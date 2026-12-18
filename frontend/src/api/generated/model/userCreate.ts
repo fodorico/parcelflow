@@ -7,11 +7,13 @@
 import type { CountryCode } from './countryCode'
 import type { Language } from './language'
 import type { Role } from './role'
+import type { Vehicle } from './vehicle'
 
 /**
  * An admin creates an account with any role (couriers and admins can't sign up).
  */
 export interface UserCreate {
+  capacity?: number | null
   country_code: CountryCode
   email: string
   /**
@@ -25,5 +27,7 @@ export interface UserCreate {
    * @maxLength 128
    */
   password: string
+  plate?: string | null
   role: Role
+  vehicle?: Vehicle | null
 }

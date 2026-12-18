@@ -7,8 +7,10 @@
 import type { CountryCode } from './countryCode'
 import type { Language } from './language'
 import type { Role } from './role'
+import type { Vehicle } from './vehicle'
 
 export interface UserRead {
+  capacity: number | null
   country_code: CountryCode
   created_at: string
   email: string
@@ -17,5 +19,7 @@ export interface UserRead {
   is_active: boolean
   is_demo: boolean
   language: Language
+  plate: string | null
   role: Role
+  vehicle: Vehicle | null
 }
