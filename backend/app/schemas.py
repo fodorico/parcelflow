@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     EmailStr,
@@ -31,6 +32,9 @@ ErrorCode = Literal[
     "courier_full",
     "cannot_undo",
     "concurrent_change",
+    "proof_not_found",
+    "proof_too_large",
+    "proof_type",
 ]
 
 
@@ -181,6 +185,9 @@ class CourierActionCreate(BaseModel):
     received_by: Text120 | None = None
     # Only on a delivery, and optional: where the phone was.
     location: Location | None = None
+    # When the courier did it, for a phone that sends it later; the server keeps it between the
+    # shipment's previous event and now. Without it, the time it arrives.
+    at: AwareDatetime | None = None
 
     @model_validator(mode="after")
     def _fields_match_action(self) -> Self:
@@ -207,6 +214,8 @@ class ShipmentEventRead(BaseModel):
     latitude: float | None
     longitude: float | None
     accuracy_m: float | None
+    has_photo: bool
+    has_signature: bool
 
 
 class ShipmentRead(BaseModel):

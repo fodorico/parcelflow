@@ -118,6 +118,9 @@ export const es419: Translation = {
     courier_full: 'El vehículo de este repartidor no tiene lugar para estos paquetes.',
     cannot_undo: 'Solo se puede deshacer tu última marca de entregado o no entregado.',
     concurrent_change: 'Alguien cambió este envío al mismo tiempo. Probá de nuevo.',
+    proof_not_found: 'Esa entrega no tiene esa foto o firma.',
+    proof_too_large: 'El archivo es muy grande: hasta 5 MB.',
+    proof_type: 'Solo se pueden adjuntar imágenes JPEG o PNG.',
     invalidData: 'Algunos campos no son válidos. Revisalos y volvé a intentar.',
   },
 }

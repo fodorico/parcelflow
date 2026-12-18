@@ -7,15 +7,17 @@ shipment of their country. A shipment someone can't see answers 404, as if it di
 import secrets
 import uuid
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import Select, delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.auth import AdminUser, CurrentUser, DbSession, require_roles
 from app.countries import COUNTRIES
 from app.models import Role, Shipment, ShipmentEvent, ShipmentStatus, User
+from app.proofs import MAX_PROOF_BYTES, ProofFiles, ProofKind, media_type, proof_key
 from app.schemas import (
     AssignmentCreate,
     CourierActionCreate,
@@ -285,6 +287,14 @@ async def record_courier_action(
     allowed, new_status = COURIER_ACTIONS[body.action]
     _require(shipment, *allowed)
     location = body.location
+    # A phone that was offline sends when the courier did it: kept between the previous event and
+    # now, so a wrong clock can't put the history out of order or in the future.
+    at = datetime.now(UTC)
+    if body.at is not None:
+        last = await _last_event(db, shipment.id)
+        at = min(body.at, at)
+        if last is not None:
+            at = max(at, last.at)
     await _add_event(
         db,
         shipment,
@@ -297,6 +307,7 @@ async def record_courier_action(
         latitude=location.latitude if location else None,
         longitude=location.longitude if location else None,
         accuracy_m=location.accuracy_m if location else None,
+        at=at,
     )
     await _commit(db)
     return (await _read(db, [shipment]))[0]
@@ -304,7 +315,11 @@ async def record_courier_action(
 
 @router.delete("/{shipment_id}/events/{event_id}", responses=NOT_FOUND | CONFLICT)
 async def undo_courier_action(
-    shipment_id: uuid.UUID, event_id: uuid.UUID, user: CourierUser, db: DbSession
+    shipment_id: uuid.UUID,
+    event_id: uuid.UUID,
+    user: CourierUser,
+    db: DbSession,
+    files: ProofFiles,
 ) -> ShipmentRead:
     """The courier takes back their own last delivered or failed mark, made by mistake. Asking
     again once it's gone returns the shipment as it is."""
@@ -320,8 +335,107 @@ async def undo_courier_action(
         or event.status not in {ShipmentStatus.DELIVERED, ShipmentStatus.FAILED}
     ):
         raise HTTPException(status.HTTP_409_CONFLICT, "cannot_undo")
+    kinds: list[ProofKind] = []
+    if event.photo_type:
+        kinds.append("photo")
+    if event.signature_type:
+        kinds.append("signature")
     await db.execute(delete(ShipmentEvent).where(ShipmentEvent.id == event.id))
     previous = await _last_event(db, shipment.id)
     shipment.status = previous.status if previous else ShipmentStatus.CREATED
     await _commit(db)
+    for kind in kinds:
+        await files.delete(proof_key(event.id, kind))
     return (await _read(db, [shipment]))[0]
+
+
+async def _delivered_event(
+    db: DbSession, user: User, shipment_id: uuid.UUID, event_id: uuid.UUID, *, for_update: bool
+) -> ShipmentEvent:
+    query = _visible_to(select(Shipment).where(Shipment.id == shipment_id), user)
+    shipment = await db.scalar(query.with_for_update() if for_update else query)
+    event = await db.get(ShipmentEvent, event_id) if shipment is not None else None
+    if (
+        event is None
+        or event.shipment_id != shipment_id
+        or event.status != ShipmentStatus.DELIVERED
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "proof_not_found")
+    return event
+
+
+@router.put(
+    "/{shipment_id}/events/{event_id}/proofs/{kind}",
+    responses=NOT_FOUND | {413: {"model": ErrorRead}, 415: {"model": ErrorRead}},
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                t: {"schema": {"type": "string", "format": "binary"}}
+                for t in ("image/jpeg", "image/png")
+            },
+        }
+    },
+)
+async def upload_proof(
+    shipment_id: uuid.UUID,
+    event_id: uuid.UUID,
+    kind: ProofKind,
+    request: Request,
+    user: CourierUser,
+    db: DbSession,
+    files: ProofFiles,
+) -> ShipmentRead:
+    """The courier attaches the photo or the signature to their own delivery: a JPEG or PNG of up
+    to 5 MB, sent as the request body. Sending it again replaces it."""
+    event = await _delivered_event(db, user, shipment_id, event_id, for_update=True)
+    if event.by_user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "proof_not_found")
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > MAX_PROOF_BYTES:
+            raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "proof_too_large")
+    kind_type = media_type(bytes(data))
+    if kind_type is None:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "proof_type")
+    await files.save(proof_key(event.id, kind), bytes(data))
+    setattr(event, f"{kind}_type", kind_type)
+    await _commit(db)
+    shipment = await db.get(Shipment, shipment_id)
+    assert shipment is not None
+    return (await _read(db, [shipment]))[0]
+
+
+@router.get(
+    "/{shipment_id}/events/{event_id}/proofs/{kind}",
+    response_class=Response,
+    responses=NOT_FOUND
+    | {
+        200: {
+            "content": {
+                t: {"schema": {"type": "string", "format": "binary"}}
+                for t in ("image/jpeg", "image/png")
+            }
+        }
+    },
+)
+async def get_proof(
+    shipment_id: uuid.UUID,
+    event_id: uuid.UUID,
+    kind: ProofKind,
+    user: CurrentUser,
+    db: DbSession,
+    files: ProofFiles,
+) -> Response:
+    """The photo or signature of a delivery, for anyone who can see the shipment."""
+    event = await _delivered_event(db, user, shipment_id, event_id, for_update=False)
+    kind_type = getattr(event, f"{kind}_type")
+    data = await files.load(proof_key(event.id, kind)) if kind_type else None
+    if data is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "proof_not_found")
+    return Response(
+        data,
+        media_type=kind_type,
+        headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
+    )

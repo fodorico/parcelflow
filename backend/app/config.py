@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     # click. For the public demo only: never enable it with real users.
     demo_mode: bool = False
 
+    # Where proof-of-delivery photos and signatures are kept (a volume in Docker).
+    proof_dir: str = "./data/proofs"
+
 
 @lru_cache
 def get_settings() -> Settings:

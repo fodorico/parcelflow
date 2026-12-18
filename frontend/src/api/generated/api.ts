@@ -1601,6 +1601,275 @@ export const useUndoCourierAction = <TError = ErrorRead | HTTPValidationError, T
   return useMutation(getUndoCourierActionMutationOptions(options), queryClient)
 }
 
+export const getGetProofUrl = (
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+) => {
+  return `/api/shipments/${shipmentId}/events/${eventId}/proofs/${kind}`
+}
+
+/**
+ * The photo or signature of a delivery, for anyone who can see the shipment.
+ * @summary Get Proof
+ */
+export const getProof = async (
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<Blob> => {
+  return apiFetch<Blob>(getGetProofUrl(shipmentId, eventId, kind), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetProofQueryKey = (
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+) => {
+  return [`/api/shipments/${shipmentId}/events/${eventId}/proofs/${kind}`] as const
+}
+
+export const getGetProofQueryOptions = <
+  TData = Awaited<ReturnType<typeof getProof>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProof>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetProofQueryKey(shipmentId, eventId, kind)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getProof>>> = ({ signal }) =>
+    getProof(shipmentId, eventId, kind, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled:
+      shipmentId !== null &&
+      shipmentId !== undefined &&
+      eventId !== null &&
+      eventId !== undefined &&
+      kind !== null &&
+      kind !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getProof>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetProofQueryResult = NonNullable<Awaited<ReturnType<typeof getProof>>>
+export type GetProofQueryError = ErrorRead | HTTPValidationError
+
+export function useGetProof<
+  TData = Awaited<ReturnType<typeof getProof>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProof>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProof>>,
+          TError,
+          Awaited<ReturnType<typeof getProof>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProof<
+  TData = Awaited<ReturnType<typeof getProof>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProof>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProof>>,
+          TError,
+          Awaited<ReturnType<typeof getProof>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetProof<
+  TData = Awaited<ReturnType<typeof getProof>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProof>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Proof
+ */
+
+export function useGetProof<
+  TData = Awaited<ReturnType<typeof getProof>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProof>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetProofQueryOptions(shipmentId, eventId, kind, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getUploadProofUrl = (
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+) => {
+  return `/api/shipments/${shipmentId}/events/${eventId}/proofs/${kind}`
+}
+
+/**
+ * The courier attaches the photo or the signature to their own delivery: a JPEG or PNG of up
+ * to 5 MB, sent as the request body. Sending it again replaces it.
+ * @summary Upload Proof
+ */
+export const uploadProof = async (
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+  uploadProofBody: Blob,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getUploadProofUrl(shipmentId, eventId, kind), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'image/jpeg', ...getHeaders(options?.headers) },
+    body: uploadProofBody,
+  })
+}
+
+export const getUploadProofMutationKey = () => ['uploadProof'] as const
+
+export const getUploadProofMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadProof>>,
+    TError,
+    UploadProofMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadProof>>,
+  TError,
+  UploadProofMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUploadProofMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadProof>>,
+    UploadProofMutationVariables
+  > = (props) => {
+    const { shipmentId, eventId, kind, data } = props ?? {}
+
+    return uploadProof(shipmentId, eventId, kind, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UploadProofMutationResult = NonNullable<Awaited<ReturnType<typeof uploadProof>>>
+export type UploadProofMutationBody = Blob
+export type UploadProofMutationError = ErrorRead | HTTPValidationError
+export type UploadProofMutationVariables = {
+  shipmentId: string
+  eventId: string
+  kind: 'photo' | 'signature'
+  data: Blob
+}
+
+/**
+ * @summary Upload Proof
+ */
+export const useUploadProof = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof uploadProof>>,
+      TError,
+      UploadProofMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof uploadProof>>,
+  TError,
+  UploadProofMutationVariables,
+  TContext
+> => {
+  return useMutation(getUploadProofMutationOptions(options), queryClient)
+}
+
 export const getReceiveShipmentUrl = (shipmentId: string) => {
   return `/api/shipments/${shipmentId}/receive`
 }

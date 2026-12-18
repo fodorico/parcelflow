@@ -53,9 +53,12 @@ Split into small PRs:
 
 - [x] API: admin receives, assigns (within the courier's vehicle capacity) and returns shipments; courier starts, delivers (who received
   it, optional location), fails with a reason, retries and undoes their last mark.
+- [x] API: proof-of-delivery photo and signature upload (JPEG or PNG, up to 5 MB) behind a
+  storage interface (a folder, a Docker volume in compose); a courier's mark sent late keeps the
+  time it was made.
 - Admin screens in the web; rate management; user management.
 - Courier web app and Android app (Reparto): assigned jobs, status updates, proof of delivery
-  (signature + photo; the photo and signature upload is still to come).
+  (signature + photo).
 - In-app notifications of new jobs.
 
 ## 4. Real-time tracking and routes

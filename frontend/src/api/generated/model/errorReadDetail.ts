@@ -22,4 +22,7 @@ export const ErrorReadDetail = {
   courier_full: 'courier_full',
   cannot_undo: 'cannot_undo',
   concurrent_change: 'concurrent_change',
+  proof_not_found: 'proof_not_found',
+  proof_too_large: 'proof_too_large',
+  proof_type: 'proof_type',
 } as const

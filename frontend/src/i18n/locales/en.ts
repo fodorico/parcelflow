@@ -115,6 +115,9 @@ export const en = {
     courier_full: "This courier's vehicle has no room for these packages.",
     cannot_undo: 'Only your own last delivered or failed mark can be undone.',
     concurrent_change: 'Someone changed this shipment at the same time. Try again.',
+    proof_not_found: 'That delivery has no such photo or signature.',
+    proof_too_large: 'The file is too large: up to 5 MB.',
+    proof_type: 'Only JPEG or PNG images can be attached.',
     invalidData: 'Some fields are not valid. Check them and try again.',
   },
 }
