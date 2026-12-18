@@ -10,8 +10,9 @@ These rules take precedence over `~/Proyectos/CLAUDE.md` for this project.
 
 ## Scope rules
 
-- **Web only.** The courier app is a responsive web app (PWA-friendly: geolocation, camera),
-  never a native/store app.
+- **API first.** The web stays responsive (PWA-friendly: geolocation, camera). Native clients,
+  such as the Android app Reparto (`fodorico/reparto`), use the same API with a Bearer token;
+  there is one API for every client.
 - **Payments are always mocked** behind a provider interface, so a real gateway could be plugged
   in later without touching business logic.
 - External providers (maps, email, SMS, push) also go behind interfaces with a mock/dev

@@ -29,6 +29,7 @@ import type {
   ListUsersParams,
   LoginCreate,
   SignupCreate,
+  TokenRead,
   UserCreate,
   UserRead,
 } from './model'
@@ -258,6 +259,111 @@ export const useDemoLogin = <TError = ErrorRead | HTTPValidationError, TContext 
   return useMutation(getDemoLoginMutationOptions(options), queryClient)
 }
 
+export const getDemoTokenUrl = () => {
+  return `/api/auth/demo-token`
+}
+
+/**
+ * Like /demo-login, for a native client: the session token comes in the body.
+ * @summary Demo Token
+ */
+export const demoToken = async (
+  demoLoginCreate: DemoLoginCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<TokenRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<TokenRead>(getDemoTokenUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(demoLoginCreate),
+  })
+}
+
+export const getDemoTokenMutationKey = () => ['demoToken'] as const
+
+export const getDemoTokenMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof demoToken>>,
+    TError,
+    DemoTokenMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof demoToken>>,
+  TError,
+  DemoTokenMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDemoTokenMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof demoToken>>,
+    DemoTokenMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return demoToken(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DemoTokenMutationResult = NonNullable<Awaited<ReturnType<typeof demoToken>>>
+export type DemoTokenMutationBody = DemoLoginCreate
+export type DemoTokenMutationError = ErrorRead | HTTPValidationError
+export type DemoTokenMutationVariables = { data: DemoLoginCreate }
+
+/**
+ * @summary Demo Token
+ */
+export const useDemoToken = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof demoToken>>,
+      TError,
+      DemoTokenMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof demoToken>>,
+  TError,
+  DemoTokenMutationVariables,
+  TContext
+> => {
+  return useMutation(getDemoTokenMutationOptions(options), queryClient)
+}
+
 export const getLoginUrl = () => {
   return `/api/auth/login`
 }
@@ -366,6 +472,7 @@ export const getLogoutUrl = () => {
 }
 
 /**
+ * End the session, whether it came as a cookie or as a Bearer token.
  * @summary Logout
  */
 export const logout = async (options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -614,6 +721,110 @@ export const useSignup = <TError = ErrorRead | HTTPValidationError, TContext = u
   TContext
 > => {
   return useMutation(getSignupMutationOptions(options), queryClient)
+}
+
+export const getTokenUrl = () => {
+  return `/api/auth/token`
+}
+
+/**
+ * Log in from a native client: the session token comes in the body, not in a cookie.
+ * @summary Token
+ */
+export const token = async (
+  loginCreate: LoginCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<TokenRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<TokenRead>(getTokenUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(loginCreate),
+  })
+}
+
+export const getTokenMutationKey = () => ['token'] as const
+
+export const getTokenMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof token>>,
+    TError,
+    TokenMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof token>>,
+  TError,
+  TokenMutationVariables,
+  TContext
+> => {
+  const mutationKey = getTokenMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof token>>, TokenMutationVariables> = (
+    props,
+  ) => {
+    const { data } = props ?? {}
+
+    return token(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type TokenMutationResult = NonNullable<Awaited<ReturnType<typeof token>>>
+export type TokenMutationBody = LoginCreate
+export type TokenMutationError = ErrorRead | HTTPValidationError
+export type TokenMutationVariables = { data: LoginCreate }
+
+/**
+ * @summary Token
+ */
+export const useToken = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof token>>,
+      TError,
+      TokenMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof token>>,
+  TError,
+  TokenMutationVariables,
+  TContext
+> => {
+  return useMutation(getTokenMutationOptions(options), queryClient)
 }
 
 export const getHealthUrl = () => {

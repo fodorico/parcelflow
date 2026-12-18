@@ -32,3 +32,5 @@
 | 2026-11-09 | Enums stored as VARCHAR + CHECK constraint, not PostgreSQL enums | Adding a value is a simple migration |
 | 2026-11-09 | Countries and their currency/default language live in code (`backend/app/countries.py`), not in a table | Fixed small set; no admin editing needed yet |
 | 2026-11-09 | Light theme (nord) error and link texts mixed with the text color (`text-error-readable`, `link-readable`) | Nord's colors fail WCAG AA contrast for small text |
+| 2026-12-18 | Drop "web only": the API also serves native clients, starting with the Android app Reparto | Owner's choice: one API for the web and the app |
+| 2026-12-18 | Native clients log in with `POST /api/auth/token` and send `Authorization: Bearer <token>`; the token is the same opaque server-side session as the cookie (only its SHA-256 stored), not a JWT | Logout and blocking still take effect at once; no CSRF risk, since a browser never sends the header by itself |

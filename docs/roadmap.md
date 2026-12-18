@@ -38,6 +38,7 @@ Split into small PRs:
 - [ ] Money model (minor units + ISO 4217, one currency per country) and locale formatting.
 - [ ] Base layouts for the three roles, responsive; admin user management screen.
 - [ ] Hardening: login rate limiting, expired session cleanup, user language in emails.
+- [x] Bearer tokens for native clients (`feat/bearer-tokens`): `/api/auth/token`, `/api/auth/demo-token`.
 
 ## 2. Core shipment flow
 
@@ -49,7 +50,8 @@ Split into small PRs:
 ## 3. Operations
 
 - Admin assigns shipments to couriers; rate management; user management.
-- Courier web app: assigned jobs, status updates, proof of delivery (signature + photo).
+- Courier web app and Android app (Reparto): assigned jobs, status updates, proof of delivery
+  (signature + photo).
 - In-app notifications of new jobs.
 
 ## 4. Real-time tracking and routes

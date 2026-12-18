@@ -2,7 +2,15 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from app.auth import AppSettings, CurrentUser, DbSession, end_session, start_session
+from app.auth import (
+    AppSettings,
+    BearerCredentials,
+    CurrentUser,
+    DbSession,
+    create_session,
+    end_session,
+    start_session,
+)
 from app.demo import demo_email
 from app.models import Role, User
 from app.schemas import (
@@ -11,6 +19,7 @@ from app.schemas import (
     ErrorRead,
     LoginCreate,
     SignupCreate,
+    TokenRead,
     UserRead,
 )
 from app.security import hash_password, verify_password
@@ -45,24 +54,44 @@ async def signup(
     return UserRead.model_validate(user)
 
 
-@router.post("/login", responses={401: {"model": ErrorRead}})
-async def login(
-    body: LoginCreate, db: DbSession, response: Response, settings: AppSettings
-) -> UserRead:
+async def _authenticate(db: DbSession, body: LoginCreate) -> User:
     user = await db.scalar(select(User).where(User.email == body.email))
     # Always verify (against a dummy hash when there's no user), so timing reveals nothing.
     valid = await verify_password(body.password, user.password_hash if user else None)
     if not user or not valid or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid_credentials")
+    return user
+
+
+@router.post("/login", responses={401: {"model": ErrorRead}})
+async def login(
+    body: LoginCreate, db: DbSession, response: Response, settings: AppSettings
+) -> UserRead:
+    user = await _authenticate(db, body)
     await start_session(db, response, settings, user)
     return UserRead.model_validate(user)
 
 
+@router.post("/token", responses={401: {"model": ErrorRead}})
+async def token(body: LoginCreate, db: DbSession, settings: AppSettings) -> TokenRead:
+    """Log in from a native client: the session token comes in the body, not in a cookie."""
+    user = await _authenticate(db, body)
+    access_token, expires_at = await create_session(db, settings, user)
+    return TokenRead(
+        access_token=access_token, expires_at=expires_at, user=UserRead.model_validate(user)
+    )
+
+
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
-    request: Request, db: DbSession, response: Response, settings: AppSettings
+    request: Request,
+    db: DbSession,
+    response: Response,
+    settings: AppSettings,
+    bearer: BearerCredentials,
 ) -> None:
-    await end_session(db, request, response, settings)
+    """End the session, whether it came as a cookie or as a Bearer token."""
+    await end_session(db, request, response, settings, bearer)
 
 
 @router.get("/me", responses={401: {"model": ErrorRead}})
@@ -81,11 +110,7 @@ async def demo_accounts(db: DbSession, settings: AppSettings) -> list[DemoAccoun
     return [DemoAccountRead.model_validate(user) for user in users]
 
 
-@router.post("/demo-login", responses={404: {"model": ErrorRead}})
-async def demo_login(
-    body: DemoLoginCreate, db: DbSession, response: Response, settings: AppSettings
-) -> UserRead:
-    """Log in as a demo account without a password (demo mode only)."""
+async def _demo_account(body: DemoLoginCreate, db: DbSession, settings: AppSettings) -> User:
     if not settings.demo_mode:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "demo_disabled")
     user = await db.scalar(
@@ -95,5 +120,24 @@ async def demo_login(
     )
     if not user:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "demo_account_missing")
+    return user
+
+
+@router.post("/demo-login", responses={404: {"model": ErrorRead}})
+async def demo_login(
+    body: DemoLoginCreate, db: DbSession, response: Response, settings: AppSettings
+) -> UserRead:
+    """Log in as a demo account without a password (demo mode only)."""
+    user = await _demo_account(body, db, settings)
     await start_session(db, response, settings, user)
     return UserRead.model_validate(user)
+
+
+@router.post("/demo-token", responses={404: {"model": ErrorRead}})
+async def demo_token(body: DemoLoginCreate, db: DbSession, settings: AppSettings) -> TokenRead:
+    """Like /demo-login, for a native client: the session token comes in the body."""
+    user = await _demo_account(body, db, settings)
+    access_token, expires_at = await create_session(db, settings, user)
+    return TokenRead(
+        access_token=access_token, expires_at=expires_at, user=UserRead.model_validate(user)
+    )
