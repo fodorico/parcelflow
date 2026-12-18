@@ -1,9 +1,10 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { getMeQueryKey, useLogout, useMe } from '../../api/generated/api'
 import type { Role, UserRead } from '../../api/generated/model'
+import { ApiError } from '../../api/http'
 
 const HOME_BY_ROLE: Record<Role, string> = {
   customer: '/app',
@@ -22,15 +23,64 @@ export function homePathFor(role: Role): string {
   return HOME_BY_ROLE[role]
 }
 
-/** The logged-in user, `null` when logged out, `undefined` while it's being checked. */
-export function useCurrentUser(): UserRead | null | undefined {
-  const { data, isPending, isError } = useMe({
+/** Whether the API answered "not logged in", as opposed to failing to answer. */
+function isLoggedOut(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401
+}
+
+/** The session check: the user (`null` when logged out, `undefined` while checking) and, when the
+ * API couldn't be asked at all, the error and a way to ask again. */
+export function useSession(): {
+  user: UserRead | null | undefined
+  error: unknown
+  retry: () => void
+} {
+  const { data, isPending, error, refetch } = useMe({
     // A 401 just means "logged out": don't retry it.
-    query: { retry: false, staleTime: 5 * 60_000 },
+    query: { retry: (count, failure) => !isLoggedOut(failure) && count < 1, staleTime: 5 * 60_000 },
   })
-  if (isPending) return undefined
-  if (isError) return null
-  return data
+  const retry = useCallback(() => {
+    void refetch()
+  }, [refetch])
+  if (isPending) return { user: undefined, error: null, retry }
+  if (error)
+    return isLoggedOut(error)
+      ? { user: null, error: null, retry }
+      : { user: undefined, error, retry }
+  return { user: data, error: null, retry }
+}
+
+/** The logged-in user, `null` when logged out (or when the API can't say), `undefined` while it's being checked. */
+export function useCurrentUser(): UserRead | null | undefined {
+  const { user, error } = useSession()
+  return error ? null : user
+}
+
+const SESSION_ENDED = 'parcelflow:session-ended'
+
+/** Called for every failed request: when the API says the session is over while someone was
+ * logged in, check it again (which sends them to the login page) and leave a note for that page. */
+export function noticeSessionEnd(error: unknown, queryClient: QueryClient) {
+  if (!(error instanceof ApiError) || error.message !== 'not_authenticated') return
+  if (!queryClient.getQueryData(getMeQueryKey())) return
+  try {
+    sessionStorage.setItem(SESSION_ENDED, '1')
+  } catch {
+    // Storage off: the login page just shows no note.
+  }
+  // Reset, not just refetch: the old user goes, so the next 401 (from that check) doesn't come back here.
+  void queryClient.resetQueries({ queryKey: getMeQueryKey() })
+}
+
+/** True once after the session ended mid-use, so the login page can say why it's showing. */
+export function takeSessionEnded(): boolean {
+  try {
+    const ended = sessionStorage.getItem(SESSION_ENDED) === '1'
+    sessionStorage.removeItem(SESSION_ENDED)
+    return ended
+  } catch {
+    return false
+  }
 }
 
 /** What to do once the API has started a session: remember the user, use their language and

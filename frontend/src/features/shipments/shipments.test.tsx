@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { event, mockFetch, renderApp, shipment, user } from '../../test/api'
@@ -183,5 +183,26 @@ describe('shipments', () => {
     expect(
       screen.queryByRole('img', { name: 'Signature of the recipient' }),
     ).not.toBeInTheDocument()
+
+    // A file that can't be loaded says so instead of showing a broken image.
+    fireEvent.error(screen.getByRole('img', { name: 'Photo of the delivery' }))
+    expect(
+      screen.getByText(
+        "Photo of the delivery: Couldn't load this file. Reload the page to try again.",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('a list that cannot be read says why', async () => {
+    mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json({ detail: 'teapot' }, { status: 418 }),
+    })
+    renderApp('/app')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Something went wrong (error 418). Reload the page and try again.',
+    )
   })
 })

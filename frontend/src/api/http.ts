@@ -20,7 +20,8 @@ export async function readErrorMessage(response: Response): Promise<string> {
   } catch {
     // Not JSON: fall through to the generic message.
   }
-  return `Request failed with status ${String(response.status)}`
+  // No code: errorMessage() words it from the status.
+  return `HTTP ${String(response.status)}`
 }
 
 /** Fetch wrapper used by the generated API client (see orval.config.ts). */
