@@ -1,12 +1,25 @@
 """Database tables. Every model must be importable from here so Alembic can see it."""
 
-from datetime import datetime
+import uuid
+from datetime import datetime, time
 from enum import StrEnum
 
-from sqlalchemy import DateTime, Enum, ForeignKey, String, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    String,
+    Time,
+    UniqueConstraint,
+    Uuid,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.countries import CountryCode, Language
+from app.countries import CountryCode, CurrencyCode, Language
 from app.db import Base
 
 
@@ -57,3 +70,101 @@ class UserSession(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ShipmentStatus(StrEnum):
+    """Where a shipment stands, from the customer's order to the door."""
+
+    # The customer created it; the package hasn't reached the warehouse yet.
+    CREATED = "created"
+    # In the warehouse, waiting for a courier.
+    IN_WAREHOUSE = "in_warehouse"
+    # On a courier's route, not started yet.
+    ASSIGNED = "assigned"
+    # The courier is on the way to this stop.
+    OUT_FOR_DELIVERY = "out_for_delivery"
+    DELIVERED = "delivered"
+    # The courier went and could not deliver; the event's reason says why.
+    FAILED = "failed"
+
+
+class FailureReason(StrEnum):
+    NOBODY_HOME = "nobody_home"
+    WRONG_ADDRESS = "wrong_address"
+    REFUSED = "refused"
+    PLACE_CLOSED = "place_closed"
+    OTHER = "other"
+
+
+class Shipment(Base):
+    """A package (or several) going from a customer to a recipient inside one country.
+
+    The id is a UUID so a client (such as the Android app) can create it offline and retry safely.
+    `status`, `courier_id` and `stop` are the current state; `ShipmentEvent` is the history.
+    """
+
+    __tablename__ = "shipments"
+    __table_args__ = (
+        CheckConstraint("packages >= 1", name="packages_positive"),
+        CheckConstraint("stop IS NULL OR stop >= 1", name="stop_positive"),
+        CheckConstraint("window_end >= window_start", name="window_in_order"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    tracking_code: Mapped[str] = mapped_column(String(16), unique=True)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    country_code: Mapped[CountryCode] = mapped_column(_enum(CountryCode, 2), index=True)
+    recipient: Mapped[str] = mapped_column(String(120))
+    address: Mapped[str] = mapped_column(String(200))
+    district: Mapped[str] = mapped_column(String(120))
+    city: Mapped[str] = mapped_column(String(120))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    window_start: Mapped[time] = mapped_column(Time)
+    window_end: Mapped[time] = mapped_column(Time)
+    packages: Mapped[int]
+    notes: Mapped[str | None] = mapped_column(String(500))
+    # The courier whose route it is on, and its position there from 1, once assigned.
+    courier_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True)
+    stop: Mapped[int | None]
+    # What the customer was quoted, in minor units of `currency`; None until rates exist.
+    price_minor: Mapped[int | None] = mapped_column(BigInteger)
+    currency: Mapped[CurrencyCode] = mapped_column(_enum(CurrencyCode, 3))
+    status: Mapped[ShipmentStatus] = mapped_column(_enum(ShipmentStatus, 24), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ShipmentEvent(Base):
+    """One change of status. Events are only added, except that a courier can take back their own
+    last delivered or failed mark. `position` numbers them from 1 per shipment, so two changes
+    racing for the same shipment can't both be saved."""
+
+    __tablename__ = "shipment_events"
+    __table_args__ = (
+        UniqueConstraint("shipment_id", "position"),
+        CheckConstraint(
+            "(status = 'failed') = (reason IS NOT NULL)", name="reason_only_on_failure"
+        ),
+        CheckConstraint(
+            "status = 'delivered' OR (received_by IS NULL AND latitude IS NULL)",
+            name="proof_only_on_delivery",
+        ),
+    )
+
+    # Chosen by the client for courier actions, so a retried request isn't applied twice.
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    shipment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("shipments.id", ondelete="CASCADE"), index=True
+    )
+    position: Mapped[int]
+    status: Mapped[ShipmentStatus] = mapped_column(_enum(ShipmentStatus, 24))
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    by_role: Mapped[Role] = mapped_column(_enum(Role, 16))
+    by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # The courier the event is about: who did it, who it was assigned to, or whose route it left.
+    courier_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    reason: Mapped[FailureReason | None] = mapped_column(_enum(FailureReason, 24))
+    # Proof of delivery: who received it, and where the phone was if the courier shared it.
+    received_by: Mapped[str | None] = mapped_column(String(120))
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
+    accuracy_m: Mapped[float | None] = mapped_column(Float)

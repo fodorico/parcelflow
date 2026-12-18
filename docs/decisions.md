@@ -34,3 +34,9 @@
 | 2026-11-09 | Light theme (nord) error and link texts mixed with the text color (`text-error-readable`, `link-readable`) | Nord's colors fail WCAG AA contrast for small text |
 | 2026-12-18 | Drop "web only": the API also serves native clients, starting with the Android app Reparto | Owner's choice: one API for the web and the app |
 | 2026-12-18 | Native clients log in with `POST /api/auth/token` and send `Authorization: Bearer <token>`; the token is the same opaque server-side session as the cookie (only its SHA-256 stored), not a JWT | Logout and blocking still take effect at once; no CSRF risk, since a browser never sends the header by itself |
+| 2026-12-18 | Shipment and event ids are UUIDs; the client may choose them, and sending the same one again returns the stored result | The Android app can retry after losing the connection without creating a shipment or applying an action twice |
+| 2026-12-18 | Each event has a position per shipment (unique), and a change locks the shipment row | Two changes racing for the same shipment can't both be saved; the loser gets `concurrent_change` |
+| 2026-12-18 | A courier can undo only their own last delivered or failed mark, which deletes that event; everything else is append-only | Same rule as the Android app: fixes a wrong tap without hiding anything else |
+| 2026-12-18 | Admins see and manage the shipments of their own country, and assign only active couriers of that country | Shipments never leave their country, and each demo country has its own admin |
+| 2026-12-18 | Shipments store `price_minor` + `currency` but the price stays empty until admin-defined rates exist | Money in minor units from the start; no made-up prices |
+| 2026-12-18 | A test compares the migrated database with the models | A hand-edited or missing migration fails CI instead of production |

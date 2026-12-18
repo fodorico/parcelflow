@@ -21,13 +21,18 @@ import type {
 } from '@tanstack/react-query'
 
 import type {
+  AssignmentCreate,
+  CourierActionCreate,
   DemoAccountRead,
   DemoLoginCreate,
   ErrorRead,
   HTTPValidationError,
   HealthRead,
+  ListShipmentsParams,
   ListUsersParams,
   LoginCreate,
+  ShipmentCreate,
+  ShipmentRead,
   SignupCreate,
   TokenRead,
   UserCreate,
@@ -925,6 +930,843 @@ export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = u
   }
 
   return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getListShipmentsUrl = (params?: ListShipmentsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/shipments?${stringifiedParams}` : `/api/shipments`
+}
+
+/**
+ * The caller's shipments: a courier's route in stop order, otherwise newest first.
+ * @summary List Shipments
+ */
+export const listShipments = async (
+  params?: ListShipmentsParams,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead[]> => {
+  return apiFetch<ShipmentRead[]>(getListShipmentsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListShipmentsQueryKey = (params?: ListShipmentsParams) => {
+  return [`/api/shipments`, ...(params ? [params] : [])] as const
+}
+
+export const getListShipmentsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listShipments>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShipmentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShipments>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListShipmentsQueryKey(params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listShipments>>> = ({ signal }) =>
+    listShipments(params, { signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listShipments>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListShipmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listShipments>>>
+export type ListShipmentsQueryError = ErrorRead | HTTPValidationError
+
+export function useListShipments<
+  TData = Awaited<ReturnType<typeof listShipments>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params: undefined | ListShipmentsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShipments>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShipments>>,
+          TError,
+          Awaited<ReturnType<typeof listShipments>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListShipments<
+  TData = Awaited<ReturnType<typeof listShipments>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShipmentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShipments>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShipments>>,
+          TError,
+          Awaited<ReturnType<typeof listShipments>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListShipments<
+  TData = Awaited<ReturnType<typeof listShipments>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShipmentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShipments>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Shipments
+ */
+
+export function useListShipments<
+  TData = Awaited<ReturnType<typeof listShipments>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShipmentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShipments>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListShipmentsQueryOptions(params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateShipmentUrl = () => {
+  return `/api/shipments`
+}
+
+/**
+ * A customer sends a package. Sending the same `id` again returns the same shipment.
+ * @summary Create Shipment
+ */
+export const createShipment = async (
+  shipmentCreate: ShipmentCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getCreateShipmentUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shipmentCreate),
+  })
+}
+
+export const getCreateShipmentMutationKey = () => ['createShipment'] as const
+
+export const getCreateShipmentMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createShipment>>,
+    TError,
+    CreateShipmentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createShipment>>,
+  TError,
+  CreateShipmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateShipmentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createShipment>>,
+    CreateShipmentMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return createShipment(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateShipmentMutationResult = NonNullable<Awaited<ReturnType<typeof createShipment>>>
+export type CreateShipmentMutationBody = ShipmentCreate
+export type CreateShipmentMutationError = ErrorRead | HTTPValidationError
+export type CreateShipmentMutationVariables = { data: ShipmentCreate }
+
+/**
+ * @summary Create Shipment
+ */
+export const useCreateShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createShipment>>,
+      TError,
+      CreateShipmentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createShipment>>,
+  TError,
+  CreateShipmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateShipmentMutationOptions(options), queryClient)
+}
+
+export const getGetShipmentUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}`
+}
+
+/**
+ * @summary Get Shipment
+ */
+export const getShipment = async (
+  shipmentId: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  return apiFetch<ShipmentRead>(getGetShipmentUrl(shipmentId), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetShipmentQueryKey = (shipmentId: string) => {
+  return [`/api/shipments/${shipmentId}`] as const
+}
+
+export const getGetShipmentQueryOptions = <
+  TData = Awaited<ReturnType<typeof getShipment>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getShipment>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetShipmentQueryKey(shipmentId)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getShipment>>> = ({ signal }) =>
+    getShipment(shipmentId, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: shipmentId !== null && shipmentId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getShipment>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetShipmentQueryResult = NonNullable<Awaited<ReturnType<typeof getShipment>>>
+export type GetShipmentQueryError = ErrorRead | HTTPValidationError
+
+export function useGetShipment<
+  TData = Awaited<ReturnType<typeof getShipment>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getShipment>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShipment>>,
+          TError,
+          Awaited<ReturnType<typeof getShipment>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetShipment<
+  TData = Awaited<ReturnType<typeof getShipment>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getShipment>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShipment>>,
+          TError,
+          Awaited<ReturnType<typeof getShipment>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetShipment<
+  TData = Awaited<ReturnType<typeof getShipment>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getShipment>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Get Shipment
+ */
+
+export function useGetShipment<
+  TData = Awaited<ReturnType<typeof getShipment>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getShipment>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetShipmentQueryOptions(shipmentId, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getAssignShipmentUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/assign`
+}
+
+/**
+ * Put a shipment in the warehouse last on a courier's route (admins only). The courier must
+ * be an active courier of the same country.
+ * @summary Assign Shipment
+ */
+export const assignShipment = async (
+  shipmentId: string,
+  assignmentCreate: AssignmentCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getAssignShipmentUrl(shipmentId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(assignmentCreate),
+  })
+}
+
+export const getAssignShipmentMutationKey = () => ['assignShipment'] as const
+
+export const getAssignShipmentMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof assignShipment>>,
+    TError,
+    AssignShipmentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof assignShipment>>,
+  TError,
+  AssignShipmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAssignShipmentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof assignShipment>>,
+    AssignShipmentMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return assignShipment(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type AssignShipmentMutationResult = NonNullable<Awaited<ReturnType<typeof assignShipment>>>
+export type AssignShipmentMutationBody = AssignmentCreate
+export type AssignShipmentMutationError = ErrorRead | HTTPValidationError
+export type AssignShipmentMutationVariables = { shipmentId: string; data: AssignmentCreate }
+
+/**
+ * @summary Assign Shipment
+ */
+export const useAssignShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof assignShipment>>,
+      TError,
+      AssignShipmentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof assignShipment>>,
+  TError,
+  AssignShipmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getAssignShipmentMutationOptions(options), queryClient)
+}
+
+export const getRecordCourierActionUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/events`
+}
+
+/**
+ * The courier starts, delivers, fails or retries a stop on their route. Sending the same `id`
+ * again returns the shipment as it is, so a phone can retry after losing the connection.
+ * @summary Record Courier Action
+ */
+export const recordCourierAction = async (
+  shipmentId: string,
+  courierActionCreate: CourierActionCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getRecordCourierActionUrl(shipmentId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(courierActionCreate),
+  })
+}
+
+export const getRecordCourierActionMutationKey = () => ['recordCourierAction'] as const
+
+export const getRecordCourierActionMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof recordCourierAction>>,
+    TError,
+    RecordCourierActionMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof recordCourierAction>>,
+  TError,
+  RecordCourierActionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRecordCourierActionMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof recordCourierAction>>,
+    RecordCourierActionMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return recordCourierAction(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RecordCourierActionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof recordCourierAction>>
+>
+export type RecordCourierActionMutationBody = CourierActionCreate
+export type RecordCourierActionMutationError = ErrorRead | HTTPValidationError
+export type RecordCourierActionMutationVariables = { shipmentId: string; data: CourierActionCreate }
+
+/**
+ * @summary Record Courier Action
+ */
+export const useRecordCourierAction = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof recordCourierAction>>,
+      TError,
+      RecordCourierActionMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof recordCourierAction>>,
+  TError,
+  RecordCourierActionMutationVariables,
+  TContext
+> => {
+  return useMutation(getRecordCourierActionMutationOptions(options), queryClient)
+}
+
+export const getUndoCourierActionUrl = (shipmentId: string, eventId: string) => {
+  return `/api/shipments/${shipmentId}/events/${eventId}`
+}
+
+/**
+ * The courier takes back their own last delivered or failed mark, made by mistake. Asking
+ * again once it's gone returns the shipment as it is.
+ * @summary Undo Courier Action
+ */
+export const undoCourierAction = async (
+  shipmentId: string,
+  eventId: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  return apiFetch<ShipmentRead>(getUndoCourierActionUrl(shipmentId, eventId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getUndoCourierActionMutationKey = () => ['undoCourierAction'] as const
+
+export const getUndoCourierActionMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof undoCourierAction>>,
+    TError,
+    UndoCourierActionMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof undoCourierAction>>,
+  TError,
+  UndoCourierActionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUndoCourierActionMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof undoCourierAction>>,
+    UndoCourierActionMutationVariables
+  > = (props) => {
+    const { shipmentId, eventId } = props ?? {}
+
+    return undoCourierAction(shipmentId, eventId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UndoCourierActionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof undoCourierAction>>
+>
+
+export type UndoCourierActionMutationError = ErrorRead | HTTPValidationError
+export type UndoCourierActionMutationVariables = { shipmentId: string; eventId: string }
+
+/**
+ * @summary Undo Courier Action
+ */
+export const useUndoCourierAction = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof undoCourierAction>>,
+      TError,
+      UndoCourierActionMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof undoCourierAction>>,
+  TError,
+  UndoCourierActionMutationVariables,
+  TContext
+> => {
+  return useMutation(getUndoCourierActionMutationOptions(options), queryClient)
+}
+
+export const getReceiveShipmentUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/receive`
+}
+
+/**
+ * The package reached the warehouse (admins only).
+ * @summary Receive Shipment
+ */
+export const receiveShipment = async (
+  shipmentId: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  return apiFetch<ShipmentRead>(getReceiveShipmentUrl(shipmentId), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getReceiveShipmentMutationKey = () => ['receiveShipment'] as const
+
+export const getReceiveShipmentMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof receiveShipment>>,
+    TError,
+    ReceiveShipmentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof receiveShipment>>,
+  TError,
+  ReceiveShipmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getReceiveShipmentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof receiveShipment>>,
+    ReceiveShipmentMutationVariables
+  > = (props) => {
+    const { shipmentId } = props ?? {}
+
+    return receiveShipment(shipmentId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type ReceiveShipmentMutationResult = NonNullable<Awaited<ReturnType<typeof receiveShipment>>>
+
+export type ReceiveShipmentMutationError = ErrorRead | HTTPValidationError
+export type ReceiveShipmentMutationVariables = { shipmentId: string }
+
+/**
+ * @summary Receive Shipment
+ */
+export const useReceiveShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof receiveShipment>>,
+      TError,
+      ReceiveShipmentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof receiveShipment>>,
+  TError,
+  ReceiveShipmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getReceiveShipmentMutationOptions(options), queryClient)
+}
+
+export const getReturnShipmentUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/return`
+}
+
+/**
+ * Take a shipment off a route, not started yet or failed, back to the warehouse (admins
+ * only).
+ * @summary Return Shipment
+ */
+export const returnShipment = async (
+  shipmentId: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  return apiFetch<ShipmentRead>(getReturnShipmentUrl(shipmentId), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getReturnShipmentMutationKey = () => ['returnShipment'] as const
+
+export const getReturnShipmentMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof returnShipment>>,
+    TError,
+    ReturnShipmentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof returnShipment>>,
+  TError,
+  ReturnShipmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getReturnShipmentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof returnShipment>>,
+    ReturnShipmentMutationVariables
+  > = (props) => {
+    const { shipmentId } = props ?? {}
+
+    return returnShipment(shipmentId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type ReturnShipmentMutationResult = NonNullable<Awaited<ReturnType<typeof returnShipment>>>
+
+export type ReturnShipmentMutationError = ErrorRead | HTTPValidationError
+export type ReturnShipmentMutationVariables = { shipmentId: string }
+
+/**
+ * @summary Return Shipment
+ */
+export const useReturnShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof returnShipment>>,
+      TError,
+      ReturnShipmentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof returnShipment>>,
+  TError,
+  ReturnShipmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getReturnShipmentMutationOptions(options), queryClient)
 }
 
 export const getListUsersUrl = (params?: ListUsersParams) => {

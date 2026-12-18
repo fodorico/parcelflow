@@ -1,10 +1,19 @@
-from datetime import datetime
-from typing import Annotated, Literal
+import uuid
+from datetime import datetime, time
+from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
-from app.countries import CountryCode, Language
-from app.models import Role
+from app.countries import CountryCode, CurrencyCode, Language
+from app.models import FailureReason, Role, ShipmentStatus
 
 # Error codes in `detail`: the frontend shows a translated message for each.
 ErrorCode = Literal[
@@ -14,6 +23,13 @@ ErrorCode = Literal[
     "forbidden",
     "demo_disabled",
     "demo_account_missing",
+    "shipment_not_found",
+    "shipment_id_taken",
+    "event_id_taken",
+    "invalid_transition",
+    "courier_not_found",
+    "cannot_undo",
+    "concurrent_change",
 ]
 
 
@@ -91,3 +107,114 @@ class TokenRead(BaseModel):
     token_type: Literal["bearer"] = "bearer"
     expires_at: datetime
     user: UserRead
+
+
+def _text(max_length: int) -> StringConstraints:
+    return StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length)
+
+
+Text40 = Annotated[str, _text(40)]
+Text120 = Annotated[str, _text(120)]
+Text200 = Annotated[str, _text(200)]
+Text500 = Annotated[str, _text(500)]
+
+
+class ShipmentCreate(BaseModel):
+    """A customer sends a package. It stays in the customer's country, priced in its currency."""
+
+    # Optional id chosen by the client: sending the same request again returns the same shipment.
+    id: uuid.UUID | None = None
+    recipient: Text120
+    address: Text200
+    district: Text120
+    city: Text120
+    phone: Text40 | None = None
+    window_start: time
+    window_end: time
+    packages: int = Field(ge=1, le=99)
+    notes: Text500 | None = None
+
+    @model_validator(mode="after")
+    def _window_in_order(self) -> Self:
+        if self.window_end < self.window_start:
+            raise ValueError("window_end is before window_start")
+        return self
+
+
+class AssignmentCreate(BaseModel):
+    courier_id: int
+
+
+class Location(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0)
+
+
+class CourierActionCreate(BaseModel):
+    """What the courier did with a stop on their route.
+
+    `id` is chosen by the client and becomes the event's id: retrying the same action returns the
+    shipment as it is, instead of applying it twice.
+    """
+
+    id: uuid.UUID
+    action: Literal["start", "deliver", "fail", "retry"]
+    # Only on a failure, and required there.
+    reason: FailureReason | None = None
+    # Only on a delivery, and required there: who received the package.
+    received_by: Text120 | None = None
+    # Only on a delivery, and optional: where the phone was.
+    location: Location | None = None
+
+    @model_validator(mode="after")
+    def _fields_match_action(self) -> Self:
+        if (self.action == "fail") != (self.reason is not None):
+            raise ValueError("reason is required on a failure, and only there")
+        if (self.action == "deliver") != (self.received_by is not None):
+            raise ValueError("received_by is required on a delivery, and only there")
+        if self.location is not None and self.action != "deliver":
+            raise ValueError("location is only kept on a delivery")
+        return self
+
+
+class ShipmentEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    position: int
+    status: ShipmentStatus
+    at: datetime
+    by_role: Role
+    courier_id: int | None
+    reason: FailureReason | None
+    received_by: str | None
+    latitude: float | None
+    longitude: float | None
+    accuracy_m: float | None
+
+
+class ShipmentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    tracking_code: str
+    customer_id: int
+    country_code: CountryCode
+    recipient: str
+    address: str
+    district: str
+    city: str
+    phone: str | None
+    window_start: time
+    window_end: time
+    packages: int
+    notes: str | None
+    courier_id: int | None
+    stop: int | None
+    price_minor: int | None
+    currency: CurrencyCode
+    status: ShipmentStatus
+    created_at: datetime
+    # Oldest first.
+    history: list[ShipmentEventRead]

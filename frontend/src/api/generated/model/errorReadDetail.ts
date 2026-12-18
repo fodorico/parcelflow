@@ -14,4 +14,11 @@ export const ErrorReadDetail = {
   forbidden: 'forbidden',
   demo_disabled: 'demo_disabled',
   demo_account_missing: 'demo_account_missing',
+  shipment_not_found: 'shipment_not_found',
+  shipment_id_taken: 'shipment_id_taken',
+  event_id_taken: 'event_id_taken',
+  invalid_transition: 'invalid_transition',
+  courier_not_found: 'courier_not_found',
+  cannot_undo: 'cannot_undo',
+  concurrent_change: 'concurrent_change',
 } as const

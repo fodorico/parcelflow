@@ -110,6 +110,13 @@ export const es419: Translation = {
     forbidden: 'No tenés permiso para hacer esto.',
     demo_disabled: 'La demo no está disponible.',
     demo_account_missing: 'Esta cuenta de prueba no está disponible.',
+    shipment_not_found: 'Este envío no existe o no es tuyo.',
+    shipment_id_taken: 'Ese identificador de envío ya está en uso.',
+    event_id_taken: 'Ese identificador de cambio ya está en uso.',
+    invalid_transition: 'Este envío no puede hacer ese cambio en su estado actual.',
+    courier_not_found: 'No hay un repartidor activo con ese identificador en este país.',
+    cannot_undo: 'Solo se puede deshacer tu última marca de entregado o no entregado.',
+    concurrent_change: 'Alguien cambió este envío al mismo tiempo. Probá de nuevo.',
     invalidData: 'Algunos campos no son válidos. Revisalos y volvé a intentar.',
   },
 }

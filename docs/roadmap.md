@@ -42,16 +42,20 @@ Split into small PRs:
 
 ## 2. Core shipment flow
 
-- Customer creates a shipment: origin, destination, pickup and delivery time slots.
+- [x] Shipments API (`feat/shipments-api`): customer creates a shipment (address and delivery
+  time window), status machine with history (created, in warehouse, assigned, out for delivery,
+  delivered, failed), each role sees its own slice. Screens in the web come in a later PR.
+- Customer creates a shipment from the web: origin, destination, pickup and delivery time slots.
 - Instant quote from admin-defined rates.
-- Shipment status machine with history (created, picked up, in transit, delivered, cancelled…).
-- Customer sees their shipments and status history.
+- Customer sees their shipments and status history in the web.
 
 ## 3. Operations
 
-- Admin assigns shipments to couriers; rate management; user management.
+- [x] API: admin receives, assigns and returns shipments; courier starts, delivers (who received
+  it, optional location), fails with a reason, retries and undoes their last mark.
+- Admin screens in the web; rate management; user management.
 - Courier web app and Android app (Reparto): assigned jobs, status updates, proof of delivery
-  (signature + photo).
+  (signature + photo; the photo and signature upload is still to come).
 - In-app notifications of new jobs.
 
 ## 4. Real-time tracking and routes
