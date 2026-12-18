@@ -68,7 +68,7 @@ for (const theme of ['light', 'dark'] as const) {
         shipments: [shipment({ status: 'out_for_delivery', stop: 1, courier_id: 1 })],
       })
       await page.goto('/courier')
-      await page.getByRole('button', { name: 'Delivered' }).click()
+      await page.getByRole('button', { name: 'Delivered', exact: true }).click()
       await expect(page.getByLabel('Received by')).toBeVisible()
       await expectNoViolations(page)
     })

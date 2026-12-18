@@ -5,7 +5,7 @@ import { STATUS_BADGE } from './format'
 export function StatusBadge({ status }: { status: ShipmentStatus }) {
   const { t } = useTranslation()
   return (
-    <span className={`badge badge-soft ${STATUS_BADGE[status]} whitespace-nowrap`}>
+    <span className={`badge ${STATUS_BADGE[status]} whitespace-nowrap`}>
       {t(`shipments.status.${status}`)}
     </span>
   )

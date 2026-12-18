@@ -2,7 +2,7 @@ import type { ShipmentStatus } from '../../api/generated/model'
 
 /** daisyUI badge per status: what needs attention stands out, what's done is calm. */
 export const STATUS_BADGE: Record<ShipmentStatus, string> = {
-  created: 'badge-neutral',
+  created: 'badge-ghost',
   in_warehouse: 'badge-info',
   assigned: 'badge-info',
   out_for_delivery: 'badge-warning',

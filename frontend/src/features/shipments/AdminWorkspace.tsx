@@ -71,7 +71,7 @@ export function AdminWorkspace({ admin }: { admin: UserRead }) {
         <h2 id="admin-shipments" className="text-xl font-semibold">
           {t('shipments.admin.title')}
         </h2>
-        <div role="tablist" className="tabs tabs-box w-fit flex-wrap">
+        <div role="tablist" className="flex flex-wrap gap-2">
           {(Object.keys(TABS) as Tab[]).map((key) => {
             const count = all.filter((s) =>
               (TABS[key] as readonly ShipmentStatus[]).includes(s.status),
@@ -82,7 +82,7 @@ export function AdminWorkspace({ admin }: { admin: UserRead }) {
                 type="button"
                 role="tab"
                 aria-selected={tab === key}
-                className={`tab ${tab === key ? 'tab-active' : ''}`}
+                className={`btn btn-sm ${tab === key ? 'btn-primary' : 'btn-outline'}`}
                 onClick={() => {
                   setTab(key)
                 }}
