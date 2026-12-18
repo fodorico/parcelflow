@@ -1,0 +1,148 @@
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useForm } from 'react-hook-form'
+import { useTranslation } from 'react-i18next'
+import { z } from 'zod'
+import type { ShipmentCreate } from '../../api/generated/model'
+import { FormField } from '../auth/FormField'
+import type { ValidationKey } from '../auth/schemas'
+
+const m = (key: ValidationKey) => ({ message: key })
+const text = (max: number) => z.string().trim().min(1, m('required')).max(max, m('tooLong'))
+
+// Same limits as the API (backend/app/schemas.py).
+const schema = z
+  .object({
+    recipient: text(120),
+    address: text(200),
+    district: text(120),
+    city: text(120),
+    phone: z.string().trim().max(40, m('tooLong')),
+    windowStart: z.string().min(1, m('required')),
+    windowEnd: z.string().min(1, m('required')),
+    packages: z
+      .string()
+      .regex(/^\d{1,2}$/, m('packages'))
+      .transform(Number)
+      .refine((n) => n >= 1, m('packages')),
+    notes: z.string().trim().max(500, m('tooLong')),
+  })
+  .refine((v) => v.windowStart < v.windowEnd, { path: ['windowEnd'], ...m('windowOrder') })
+
+type Values = z.input<typeof schema>
+
+export function NewShipmentForm({
+  onSubmit,
+  onCancel,
+  pending,
+}: {
+  onSubmit: (data: ShipmentCreate) => void
+  onCancel: () => void
+  pending: boolean
+}) {
+  const { t } = useTranslation()
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<Values, unknown, z.output<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      city: '',
+      phone: '',
+      windowStart: '09:00',
+      windowEnd: '18:00',
+      packages: '1',
+      notes: '',
+    },
+  })
+  return (
+    <form
+      className="card border border-base-300 bg-base-100"
+      noValidate
+      onSubmit={(event) => {
+        void handleSubmit((v) => {
+          onSubmit({
+            id: crypto.randomUUID(),
+            recipient: v.recipient,
+            address: v.address,
+            district: v.district,
+            city: v.city,
+            phone: v.phone || null,
+            window_start: v.windowStart,
+            window_end: v.windowEnd,
+            packages: v.packages,
+            notes: v.notes || null,
+          })
+        })(event)
+      }}
+    >
+      <div className="card-body grid gap-3 sm:grid-cols-2">
+        <h2 className="card-title sm:col-span-2">{t('shipments.new.title')}</h2>
+        <FormField
+          label={t('shipments.fields.recipient')}
+          error={errors.recipient?.message}
+          {...register('recipient')}
+        />
+        <FormField
+          label={t('shipments.fields.phone')}
+          type="tel"
+          autoComplete="tel"
+          error={errors.phone?.message}
+          {...register('phone')}
+        />
+        <FormField
+          label={t('shipments.fields.address')}
+          autoComplete="street-address"
+          error={errors.address?.message}
+          {...register('address')}
+        />
+        <FormField
+          label={t('shipments.fields.district')}
+          error={errors.district?.message}
+          {...register('district')}
+        />
+        <FormField
+          label={t('shipments.fields.city')}
+          autoComplete="address-level2"
+          error={errors.city?.message}
+          {...register('city')}
+        />
+        <FormField
+          label={t('shipments.fields.packages')}
+          type="number"
+          min={1}
+          max={99}
+          error={errors.packages?.message}
+          {...register('packages')}
+        />
+        <FormField
+          label={t('shipments.fields.windowStart')}
+          type="time"
+          error={errors.windowStart?.message}
+          {...register('windowStart')}
+        />
+        <FormField
+          label={t('shipments.fields.windowEnd')}
+          type="time"
+          error={errors.windowEnd?.message}
+          {...register('windowEnd')}
+        />
+        <div className="sm:col-span-2">
+          <FormField
+            label={t('shipments.fields.notes')}
+            error={errors.notes?.message}
+            {...register('notes')}
+          />
+        </div>
+        <div className="flex gap-2 sm:col-span-2">
+          <button type="submit" className="btn btn-primary" disabled={pending}>
+            {t('shipments.new.submit')}
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>
+            {t('shipments.cancel')}
+          </button>
+        </div>
+      </div>
+    </form>
+  )
+}
