@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getGetProofUrl } from '../../api/generated/api'
 import type { ShipmentRead } from '../../api/generated/model'
@@ -23,19 +24,17 @@ export function History({ shipment }: { shipment: ShipmentRead }) {
           {event.has_photo || event.has_signature ? (
             <div className="mt-2 flex flex-wrap gap-2">
               {event.has_photo ? (
-                <img
+                <ProofImage
                   src={getGetProofUrl(shipment.id, event.id, 'photo')}
                   alt={t('shipments.proofPhoto')}
-                  className="h-32 rounded-box border border-base-300 object-cover"
-                  loading="lazy"
+                  className="object-cover"
                 />
               ) : null}
               {event.has_signature ? (
-                <img
+                <ProofImage
                   src={getGetProofUrl(shipment.id, event.id, 'signature')}
                   alt={t('shipments.proofSignature')}
-                  className="h-32 rounded-box border border-base-300 bg-white object-contain"
-                  loading="lazy"
+                  className="bg-white object-contain"
                 />
               ) : null}
             </div>
@@ -43,5 +42,29 @@ export function History({ shipment }: { shipment: ShipmentRead }) {
         </li>
       ))}
     </ol>
+  )
+}
+
+/** A proof photo or signature; one that can't be loaded says so instead of a broken image. */
+function ProofImage({ src, alt, className }: { src: string; alt: string; className: string }) {
+  const { t } = useTranslation()
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return (
+      <p className="flex h-32 w-40 items-center rounded-box border border-base-300 p-3 text-sm">
+        {alt}: {t('shipments.proofMissing')}
+      </p>
+    )
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      className={`h-32 rounded-box border border-base-300 ${className}`}
+      loading="lazy"
+      onError={() => {
+        setFailed(true)
+      }}
+    />
   )
 }

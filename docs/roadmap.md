@@ -49,6 +49,10 @@ Split into small PRs:
   (address and delivery window) and follows their history with the proof of delivery; the
   courier works their route in stop order; the admin receives, assigns within each vehicle's
   room and returns shipments, and sees the fleet's load.
+- [x] Clear error messages in the web (`feat/clear-errors`): every API error says what happened
+  and what to do; a server that doesn't answer shows a retry page instead of the login page; a
+  session that ends mid-use sends the user to log in with a note; a screen that breaks shows a
+  reload page; a proof file that can't load says so.
 - Pickup address and pickup window (today a shipment only has where it goes).
 - Instant quote from admin-defined rates.
 
