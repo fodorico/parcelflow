@@ -17,6 +17,7 @@ import type { PaymentMethod } from './paymentMethod'
  */
 export interface CourierActionCreate {
   action: CourierActionCreateAction
+  adult_checked?: boolean
   at?: string | null
   id: string
   location?: Location | null

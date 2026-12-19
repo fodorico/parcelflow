@@ -10,6 +10,7 @@
  * instructions (left as they were when absent).
  */
 export interface RescheduleCreate {
+  delivery_date?: string | null
   notes?: string | null
   window_end: string
   window_start: string

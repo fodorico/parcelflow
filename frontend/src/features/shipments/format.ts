@@ -33,3 +33,13 @@ export function toMinor(text: string): number | null {
 export function hour(time: string): string {
   return time.slice(0, 5)
 }
+
+/** A delivery day such as "sáb 20 dic": read as a calendar date, never shifted by time zones. */
+export function day(isoDate: string, language: string): string {
+  return new Intl.DateTimeFormat(language, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(new Date(`${isoDate}T00:00:00Z`))
+}

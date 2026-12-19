@@ -451,6 +451,65 @@ describe('shipments', () => {
     expect(screen.queryByRole('button', { name: 'Ask to collect it back' })).not.toBeInTheDocument()
   })
 
+  it('a customer books a later day, urgent, with a photo required', async () => {
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([]),
+      'POST /api/shipments': Response.json(shipment(), { status: 201 }),
+    })
+    renderApp('/app')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'New shipment' }))
+    await userEvent.type(screen.getByLabelText('Recipient'), 'Pedro Gómez')
+    await userEvent.type(screen.getByLabelText('Address'), 'Av. Santa Fe 900')
+    await userEvent.type(screen.getByLabelText('District'), 'Retiro')
+    await userEvent.type(screen.getByLabelText('City'), 'Ciudad de Buenos Aires')
+    fireEvent.change(screen.getByLabelText('Delivery day'), { target: { value: '2030-01-15' } })
+    await userEvent.click(screen.getByLabelText('Urgent: the courier goes there first'))
+    await userEvent.click(screen.getByLabelText('Photo required on delivery'))
+    await userEvent.click(screen.getByRole('button', { name: 'Create shipment' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, 'POST /api/shipments')).toMatchObject({
+        delivery_date: '2030-01-15',
+        urgent: true,
+        requires_photo: true,
+        requires_signature: false,
+        requires_adult: false,
+      })
+    })
+  })
+
+  it('a courier confirms the recipient is of age when the delivery asks for it', async () => {
+    const id = crypto.randomUUID()
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shipments': Response.json([
+        shipment({ id, status: 'out_for_delivery', requires_adult: true, urgent: true }),
+      ]),
+      [`POST /api/shipments/${id}/events`]: Response.json(shipment({ id, status: 'delivered' })),
+    })
+    renderApp('/courier')
+
+    expect(await screen.findByText('Urgent')).toBeInTheDocument()
+    expect(screen.getByText('Needs checking the recipient is of age')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Delivered' }))
+    await userEvent.type(screen.getByLabelText('Received by'), 'Lucía')
+    const confirm = screen.getByRole('button', { name: 'Confirm delivery' })
+    expect(confirm).toBeDisabled()
+    await userEvent.click(screen.getByLabelText('I checked the recipient is of age'))
+    await userEvent.click(confirm)
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `POST /api/shipments/${id}/events`)).toMatchObject({
+        action: 'deliver',
+        adult_checked: true,
+      })
+    })
+  })
+
   it('the history shows who received it and the proof', async () => {
     const delivered = shipment({
       status: 'delivered',

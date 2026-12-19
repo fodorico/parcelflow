@@ -79,3 +79,29 @@ async def test_an_admin_optimizes_a_courier_of_their_country(
         "/api/routes/optimize", json={"courier_id": courier_id}, headers=w.h["customer"]
     )
     assert response.status_code == 403
+
+
+async def test_urgent_stops_go_first_and_other_days_keep_their_place(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    from datetime import timedelta
+
+    from app.countries import COUNTRIES, CountryCode
+
+    w = await world(client, create_user)
+    tomorrow = (COUNTRIES[CountryCode.AR].today() + timedelta(days=1)).isoformat()
+    later = await placed(w, WEST, delivery_date=tomorrow)
+    west = await placed(w, WEST)
+    middle = await placed(w, MIDDLE)
+    east = await placed(w, EAST, urgent=True)
+
+    response = await client.post(
+        "/api/routes/optimize", json={"start": START}, headers=w.h["courier"]
+    )
+    assert response.status_code == 200, response.text
+    assert [s["id"] for s in response.json()["shipments"]] == [
+        east["id"],
+        middle["id"],
+        west["id"],
+        later["id"],
+    ]

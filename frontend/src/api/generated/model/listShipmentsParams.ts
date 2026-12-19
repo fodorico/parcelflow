@@ -8,4 +8,5 @@ import type { ShipmentStatus } from './shipmentStatus'
 
 export type ListShipmentsParams = {
   status?: ShipmentStatus | null
+  delivery_date?: string | null
 }

@@ -7,7 +7,7 @@ shipment of their country. A shipment someone can't see answers 404, as if it di
 import secrets
 import uuid
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -15,7 +15,7 @@ from sqlalchemy import Select, delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.auth import AdminUser, CurrentUser, DbSession, require_roles
-from app.countries import COUNTRIES
+from app.countries import COUNTRIES, CountryCode
 from app.models import (
     FailureReason,
     Role,
@@ -181,6 +181,20 @@ async def _commit(db: DbSession) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, "concurrent_change") from None
 
 
+# How far ahead a delivery can be booked.
+MAX_DAYS_AHEAD = 60
+
+
+def _delivery_date(requested: date | None, country: CountryCode) -> date:
+    """The day asked for, or today; from today up to MAX_DAYS_AHEAD in the country's time zone."""
+    today = COUNTRIES[country].today()
+    if requested is None:
+        return today
+    if not today <= requested <= today + timedelta(days=MAX_DAYS_AHEAD):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "date_out_of_range")
+    return requested
+
+
 def _off_route(shipment: Shipment) -> ShipmentStatus:
     """Where a shipment taken off a route waits: a pickup was never collected, so it waits as
     ordered; anything else waits in the warehouse."""
@@ -196,14 +210,20 @@ def _require(shipment: Shipment, *allowed: ShipmentStatus) -> None:
 
 @router.get("")
 async def list_shipments(
-    user: CurrentUser, db: DbSession, status: ShipmentStatus | None = None
+    user: CurrentUser,
+    db: DbSession,
+    status: ShipmentStatus | None = None,
+    delivery_date: date | None = None,
 ) -> list[ShipmentRead]:
-    """The caller's shipments: a courier's route in stop order, otherwise newest first."""
+    """The caller's shipments: a courier's route by day and stop order, otherwise newest first.
+    `delivery_date` keeps only that day's."""
     query = _visible_to(select(Shipment), user)
     if status:
         query = query.where(Shipment.status == status)
+    if delivery_date:
+        query = query.where(Shipment.delivery_date == delivery_date)
     if user.role == Role.COURIER:
-        query = query.order_by(Shipment.stop, Shipment.created_at)
+        query = query.order_by(Shipment.delivery_date, Shipment.stop, Shipment.created_at)
     else:
         query = query.order_by(Shipment.created_at.desc(), Shipment.id)
     return await _read(db, user, list(await db.scalars(query)))
@@ -231,7 +251,8 @@ async def create_shipment(
                 raise HTTPException(status.HTTP_409_CONFLICT, "shipment_id_taken")
             response.status_code = status.HTTP_200_OK
             return (await _read(db, user, [existing]))[0]
-    fields = body.model_dump(exclude={"id"})
+    fields = body.model_dump(exclude={"id", "delivery_date"})
+    day = _delivery_date(body.delivery_date, user.country_code)
     for _ in range(3):
         shipment = Shipment(
             id=body.id or uuid.uuid4(),
@@ -244,6 +265,7 @@ async def create_shipment(
             delivery_pin=f"{secrets.randbelow(10_000):04d}"
             if body.kind == ShipmentKind.DELIVERY
             else None,
+            delivery_date=day,
             **fields,
         )
         db.add(shipment)
@@ -356,6 +378,8 @@ async def record_courier_action(
         raise HTTPException(status.HTTP_409_CONFLICT, "wrong_pin")
     if body.action == "deliver" and shipment.cod_minor is not None and body.payment_method is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "payment_required")
+    if body.action == "deliver" and shipment.requires_adult and not body.adult_checked:
+        raise HTTPException(status.HTTP_409_CONFLICT, "adult_check_required")
     location = body.location
     # A phone that was offline sends when the courier did it: kept between the previous event and
     # now, so a wrong clock can't put the history out of order or in the future.
@@ -376,6 +400,7 @@ async def record_courier_action(
         received_by=body.received_by,
         # Kept only where there was something to collect.
         payment_method=body.payment_method if shipment.cod_minor is not None else None,
+        adult_checked=body.adult_checked and shipment.requires_adult,
         latitude=location.latitude if location else None,
         longitude=location.longitude if location else None,
         accuracy_m=location.accuracy_m if location else None,
@@ -570,6 +595,7 @@ async def reschedule_shipment(
         raise HTTPException(status.HTTP_409_CONFLICT, "cannot_reschedule")
     shipment.window_start = body.window_start
     shipment.window_end = body.window_end
+    shipment.delivery_date = _delivery_date(body.delivery_date, shipment.country_code)
     if body.notes is not None:
         shipment.notes = body.notes
     if shipment.courier_id is None:
@@ -674,6 +700,7 @@ async def request_return(
         window_start=body.window_start,
         window_end=body.window_end,
         notes=body.notes,
+        delivery_date=_delivery_date(body.delivery_date, original.country_code),
         latitude=original.latitude,
         longitude=original.longitude,
     )
