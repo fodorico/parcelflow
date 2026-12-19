@@ -69,6 +69,41 @@ import type {
 import { apiFetch } from '../http'
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
+const getHeaders = (
+  ...sources: (
+    | RequestInit['headers']
+    | Record<string, string | number | boolean | bigint | readonly string[] | undefined>
+  )[]
+) => {
+  const seen = new Set<string>()
+  const layers: [string, string | readonly string[]][][] = []
+  for (const source of sources.reverse()) {
+    if (!source) continue
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(
+              source,
+            )
+    const layer: [string, string | readonly string[]][] = []
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === 'object' ? value : String(value)])
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase())
+    layers.push(layer)
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >
+}
+
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K }
   for (const key of Object.keys(query)) {
@@ -102,7 +137,8 @@ export const demoAccounts = async (
 }
 
 export const getDemoAccountsQueryKey = () => {
-  return [`/api/auth/demo-accounts`] as const
+  const queryKey = [`/api/auth/demo-accounts`] as const
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof demoAccounts>>, unknown>
 }
 
 export const getDemoAccountsQueryOptions = <
@@ -123,12 +159,16 @@ export const getDemoAccountsQueryOptions = <
     Awaited<ReturnType<typeof demoAccounts>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof demoAccounts>>, TError> }
 }
 
 export type DemoAccountsQueryResult = NonNullable<Awaited<ReturnType<typeof demoAccounts>>>
 export type DemoAccountsQueryError = unknown
 
+/**
+ * The accounts the demo login offers; empty when the demo mode is off.
+ * @summary Demo Accounts
+ */
 export function useDemoAccounts<TData = Awaited<ReturnType<typeof demoAccounts>>, TError = unknown>(
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof demoAccounts>>, TError, TData>> &
@@ -143,7 +183,13 @@ export function useDemoAccounts<TData = Awaited<ReturnType<typeof demoAccounts>>
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof demoAccounts>>, TError>
+}
+/**
+ * The accounts the demo login offers; empty when the demo mode is off.
+ * @summary Demo Accounts
+ */
 export function useDemoAccounts<TData = Awaited<ReturnType<typeof demoAccounts>>, TError = unknown>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof demoAccounts>>, TError, TData>> &
@@ -158,29 +204,39 @@ export function useDemoAccounts<TData = Awaited<ReturnType<typeof demoAccounts>>
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useDemoAccounts<TData = Awaited<ReturnType<typeof demoAccounts>>, TError = unknown>(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof demoAccounts>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof demoAccounts>>, TError>
+}
 /**
+ * The accounts the demo login offers; empty when the demo mode is off.
  * @summary Demo Accounts
  */
-
 export function useDemoAccounts<TData = Awaited<ReturnType<typeof demoAccounts>>, TError = unknown>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof demoAccounts>>, TError, TData>>
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof demoAccounts>>, TError>
+}
+/**
+ * The accounts the demo login offers; empty when the demo mode is off.
+ * @summary Demo Accounts
+ */
+export function useDemoAccounts<TData = Awaited<ReturnType<typeof demoAccounts>>, TError = unknown>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof demoAccounts>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof demoAccounts>>, TError>
+} {
   const queryOptions = getDemoAccountsQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof demoAccounts>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -198,29 +254,10 @@ export const demoLogin = async (
   demoLoginCreate: DemoLoginCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<UserRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<UserRead>(getDemoLoginUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(demoLoginCreate),
   })
 }
@@ -269,6 +306,7 @@ export type DemoLoginMutationError = ErrorRead | HTTPValidationError
 export type DemoLoginMutationVariables = { data: DemoLoginCreate }
 
 /**
+ * Log in as a demo account without a password (demo mode only).
  * @summary Demo Login
  */
 export const useDemoLogin = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -303,29 +341,10 @@ export const demoToken = async (
   demoLoginCreate: DemoLoginCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<TokenRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<TokenRead>(getDemoTokenUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(demoLoginCreate),
   })
 }
@@ -374,6 +393,7 @@ export type DemoTokenMutationError = ErrorRead | HTTPValidationError
 export type DemoTokenMutationVariables = { data: DemoLoginCreate }
 
 /**
+ * Like /demo-login, for a native client: the session token comes in the body.
  * @summary Demo Token
  */
 export const useDemoToken = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -407,29 +427,10 @@ export const login = async (
   loginCreate: LoginCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<UserRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<UserRead>(getLoginUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(loginCreate),
   })
 }
@@ -476,9 +477,7 @@ export type LoginMutationBody = LoginCreate
 export type LoginMutationError = ErrorRead | HTTPValidationError
 export type LoginMutationVariables = { data: LoginCreate }
 
-/**
- * @summary Login
- */
+/** @summary Login */
 export const useLogin = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -539,6 +538,7 @@ export type LogoutMutationResult = NonNullable<Awaited<ReturnType<typeof logout>
 export type LogoutMutationError = unknown
 
 /**
+ * End the session, whether it came as a cookie or as a Bearer token.
  * @summary Logout
  */
 export const useLogout = <TError = unknown, TContext = unknown>(
@@ -566,7 +566,8 @@ export const me = async (options?: Parameters<typeof apiFetch>[1]): Promise<User
 }
 
 export const getMeQueryKey = () => {
-  return [`/api/auth/me`] as const
+  const queryKey = [`/api/auth/me`] as const
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof me>>, ErrorRead>
 }
 
 export const getMeQueryOptions = <
@@ -587,12 +588,13 @@ export const getMeQueryOptions = <
     Awaited<ReturnType<typeof me>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof me>>, TError> }
 }
 
 export type MeQueryResult = NonNullable<Awaited<ReturnType<typeof me>>>
 export type MeQueryError = ErrorRead
 
+/** @summary Me */
 export function useMe<TData = Awaited<ReturnType<typeof me>>, TError = ErrorRead>(
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof me>>, TError, TData>> &
@@ -607,7 +609,10 @@ export function useMe<TData = Awaited<ReturnType<typeof me>>, TError = ErrorRead
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof me>>, TError>
+}
+/** @summary Me */
 export function useMe<TData = Awaited<ReturnType<typeof me>>, TError = ErrorRead>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof me>>, TError, TData>> &
@@ -622,29 +627,33 @@ export function useMe<TData = Awaited<ReturnType<typeof me>>, TError = ErrorRead
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof me>>, TError>
+}
+/** @summary Me */
 export function useMe<TData = Awaited<ReturnType<typeof me>>, TError = ErrorRead>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof me>>, TError, TData>>
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Me
- */
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof me>>, TError>
+}
+/** @summary Me */
 export function useMe<TData = Awaited<ReturnType<typeof me>>, TError = ErrorRead>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof me>>, TError, TData>>
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof me>>, TError>
+} {
   const queryOptions = getMeQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof me>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -662,29 +671,10 @@ export const signup = async (
   signupCreate: SignupCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<UserRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<UserRead>(getSignupUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(signupCreate),
   })
 }
@@ -733,6 +723,7 @@ export type SignupMutationError = ErrorRead | HTTPValidationError
 export type SignupMutationVariables = { data: SignupCreate }
 
 /**
+ * Create a customer account and log it in.
  * @summary Signup
  */
 export const useSignup = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -767,29 +758,10 @@ export const token = async (
   loginCreate: LoginCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<TokenRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<TokenRead>(getTokenUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(loginCreate),
   })
 }
@@ -837,6 +809,7 @@ export type TokenMutationError = ErrorRead | HTTPValidationError
 export type TokenMutationVariables = { data: LoginCreate }
 
 /**
+ * Log in from a native client: the session token comes in the body, not in a cookie.
  * @summary Token
  */
 export const useToken = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -875,7 +848,8 @@ export const health = async (options?: Parameters<typeof apiFetch>[1]): Promise<
 }
 
 export const getHealthQueryKey = () => {
-  return [`/api/health`] as const
+  const queryKey = [`/api/health`] as const
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof health>>, unknown>
 }
 
 export const getHealthQueryOptions = <
@@ -896,12 +870,16 @@ export const getHealthQueryOptions = <
     Awaited<ReturnType<typeof health>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError> }
 }
 
 export type HealthQueryResult = NonNullable<Awaited<ReturnType<typeof health>>>
 export type HealthQueryError = unknown
 
+/**
+ * Liveness and database connectivity check.
+ * @summary Health
+ */
 export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> &
@@ -916,7 +894,13 @@ export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = u
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError>
+}
+/**
+ * Liveness and database connectivity check.
+ * @summary Health
+ */
 export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>> &
@@ -931,29 +915,39 @@ export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = u
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError>
+}
 /**
+ * Liveness and database connectivity check.
  * @summary Health
  */
-
 export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError>
+}
+/**
+ * Liveness and database connectivity check.
+ * @summary Health
+ */
+export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = unknown>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof health>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError>
+} {
   const queryOptions = getHealthQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof health>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -978,7 +972,8 @@ export const readPrivacy = async (
 }
 
 export const getReadPrivacyQueryKey = () => {
-  return [`/api/privacy`] as const
+  const queryKey = [`/api/privacy`] as const
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof readPrivacy>>, ErrorRead>
 }
 
 export const getReadPrivacyQueryOptions = <
@@ -999,12 +994,17 @@ export const getReadPrivacyQueryOptions = <
     Awaited<ReturnType<typeof readPrivacy>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readPrivacy>>, TError> }
 }
 
 export type ReadPrivacyQueryResult = NonNullable<Awaited<ReturnType<typeof readPrivacy>>>
 export type ReadPrivacyQueryError = ErrorRead
 
+/**
+ * The admin's country: days its recipients' details are kept after delivery, and how many
+ * delivered shipments are past that now.
+ * @summary Read Privacy
+ */
 export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, TError = ErrorRead>(
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>> &
@@ -1019,7 +1019,14 @@ export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, 
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readPrivacy>>, TError>
+}
+/**
+ * The admin's country: days its recipients' details are kept after delivery, and how many
+ * delivered shipments are past that now.
+ * @summary Read Privacy
+ */
 export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, TError = ErrorRead>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>> &
@@ -1034,29 +1041,41 @@ export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, 
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, TError = ErrorRead>(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readPrivacy>>, TError>
+}
 /**
+ * The admin's country: days its recipients' details are kept after delivery, and how many
+ * delivered shipments are past that now.
  * @summary Read Privacy
  */
-
 export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, TError = ErrorRead>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>>
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readPrivacy>>, TError>
+}
+/**
+ * The admin's country: days its recipients' details are kept after delivery, and how many
+ * delivered shipments are past that now.
+ * @summary Read Privacy
+ */
+export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, TError = ErrorRead>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readPrivacy>>, TError>
+} {
   const queryOptions = getReadPrivacyQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof readPrivacy>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -1074,29 +1093,10 @@ export const updatePrivacy = async (
   privacyUpdate: PrivacyUpdate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<PrivacyRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<PrivacyRead>(getUpdatePrivacyUrl(), {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(privacyUpdate),
   })
 }
@@ -1145,6 +1145,7 @@ export type UpdatePrivacyMutationError = ErrorRead | HTTPValidationError
 export type UpdatePrivacyMutationVariables = { data: PrivacyUpdate }
 
 /**
+ * Sets how many days (1 to 3650) the details are kept after delivery; null keeps them.
  * @summary Update Privacy
  */
 export const useUpdatePrivacy = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -1208,6 +1209,8 @@ export type EraseNowMutationResult = NonNullable<Awaited<ReturnType<typeof erase
 export type EraseNowMutationError = ErrorRead
 
 /**
+ * Erases now the details of every delivered shipment of the country past its days. The same
+ * runs on a schedule with `python -m app.erase_personal_data`.
  * @summary Erase Now
  */
 export const useEraseNow = <TError = ErrorRead, TContext = unknown>(
@@ -1235,29 +1238,10 @@ export const optimizeRoute = async (
   routeOptimizationCreate: RouteOptimizationCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<RouteOptimizationRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<RouteOptimizationRead>(getOptimizeRouteUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(routeOptimizationCreate),
   })
 }
@@ -1306,6 +1290,10 @@ export type OptimizeRouteMutationError = ErrorRead | HTTPValidationError
 export type OptimizeRouteMutationVariables = { data: RouteOptimizationCreate }
 
 /**
+ * Reorder a route so it's short and keeps each stop's window. Stops already started, failed
+ * or delivered keep their order and come first; then the ones not started, located ones in the
+ * optimized order and the rest by window. A courier optimizes their own route; an admin, the
+ * route of a courier of their country. Customers can't.
  * @summary Optimize Route
  */
 export const useOptimizeRoute = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -1358,7 +1346,12 @@ export const listShifts = async (
 }
 
 export const getListShiftsQueryKey = (params?: ListShiftsParams) => {
-  return [`/api/shifts`, ...(params ? [params] : [])] as const
+  const queryKey = [`/api/shifts`, ...(params ? [params] : [])] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listShifts>>,
+    ErrorRead | HTTPValidationError
+  >
 }
 
 export const getListShiftsQueryOptions = <
@@ -1382,12 +1375,17 @@ export const getListShiftsQueryOptions = <
     Awaited<ReturnType<typeof listShifts>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShifts>>, TError> }
 }
 
 export type ListShiftsQueryResult = NonNullable<Awaited<ReturnType<typeof listShifts>>>
 export type ListShiftsQueryError = ErrorRead | HTTPValidationError
 
+/**
+ * The shifts started on a day (today where the caller is, if not given): a courier's own,
+ * or every courier's of the admin's country. Customers have none.
+ * @summary List Shifts
+ */
 export function useListShifts<
   TData = Awaited<ReturnType<typeof listShifts>>,
   TError = ErrorRead | HTTPValidationError,
@@ -1406,7 +1404,14 @@ export function useListShifts<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShifts>>, TError>
+}
+/**
+ * The shifts started on a day (today where the caller is, if not given): a courier's own,
+ * or every courier's of the admin's country. Customers have none.
+ * @summary List Shifts
+ */
 export function useListShifts<
   TData = Awaited<ReturnType<typeof listShifts>>,
   TError = ErrorRead | HTTPValidationError,
@@ -1425,22 +1430,14 @@ export function useListShifts<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListShifts<
-  TData = Awaited<ReturnType<typeof listShifts>>,
-  TError = ErrorRead | HTTPValidationError,
->(
-  params?: ListShiftsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShifts>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShifts>>, TError>
+}
 /**
+ * The shifts started on a day (today where the caller is, if not given): a courier's own,
+ * or every courier's of the admin's country. Customers have none.
  * @summary List Shifts
  */
-
 export function useListShifts<
   TData = Awaited<ReturnType<typeof listShifts>>,
   TError = ErrorRead | HTTPValidationError,
@@ -1451,11 +1448,31 @@ export function useListShifts<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShifts>>, TError>
+}
+/**
+ * The shifts started on a day (today where the caller is, if not given): a courier's own,
+ * or every courier's of the admin's country. Customers have none.
+ * @summary List Shifts
+ */
+export function useListShifts<
+  TData = Awaited<ReturnType<typeof listShifts>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShiftsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShifts>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShifts>>, TError>
+} {
   const queryOptions = getListShiftsQueryOptions(params, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShifts>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -1474,29 +1491,10 @@ export const startShift = async (
   shiftStart: ShiftStart,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShiftRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShiftRead>(getStartShiftUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(shiftStart),
   })
 }
@@ -1545,6 +1543,8 @@ export type StartShiftMutationError = ErrorRead | HTTPValidationError
 export type StartShiftMutationVariables = { data: ShiftStart }
 
 /**
+ * The courier starts their day. Sending the same start again returns it; starting while
+ * another is open is refused, so the day ends before the next one starts.
  * @summary Start Shift
  */
 export const useStartShift = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -1581,29 +1581,10 @@ export const endShift = async (
   shiftEnd: ShiftEnd,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShiftRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShiftRead>(getEndShiftUrl(shiftId), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(shiftEnd),
   })
 }
@@ -1649,6 +1630,8 @@ export type EndShiftMutationError = ErrorRead
 export type EndShiftMutationVariables = { shiftId: string; data: ShiftEnd }
 
 /**
+ * The courier ends their day, with the odometer if they note it; it can't read less than
+ * at the start.
  * @summary End Shift
  */
 export const useEndShift = <TError = ErrorRead, TContext = unknown>(
@@ -1701,7 +1684,12 @@ export const listShipments = async (
 }
 
 export const getListShipmentsQueryKey = (params?: ListShipmentsParams) => {
-  return [`/api/shipments`, ...(params ? [params] : [])] as const
+  const queryKey = [`/api/shipments`, ...(params ? [params] : [])] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listShipments>>,
+    ErrorRead | HTTPValidationError
+  >
 }
 
 export const getListShipmentsQueryOptions = <
@@ -1725,12 +1713,17 @@ export const getListShipmentsQueryOptions = <
     Awaited<ReturnType<typeof listShipments>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShipments>>, TError> }
 }
 
 export type ListShipmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listShipments>>>
 export type ListShipmentsQueryError = ErrorRead | HTTPValidationError
 
+/**
+ * The caller's shipments: a courier's route by day and stop order, otherwise newest first.
+ * `delivery_date` keeps only that day's.
+ * @summary List Shipments
+ */
 export function useListShipments<
   TData = Awaited<ReturnType<typeof listShipments>>,
   TError = ErrorRead | HTTPValidationError,
@@ -1749,7 +1742,14 @@ export function useListShipments<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShipments>>, TError>
+}
+/**
+ * The caller's shipments: a courier's route by day and stop order, otherwise newest first.
+ * `delivery_date` keeps only that day's.
+ * @summary List Shipments
+ */
 export function useListShipments<
   TData = Awaited<ReturnType<typeof listShipments>>,
   TError = ErrorRead | HTTPValidationError,
@@ -1768,22 +1768,14 @@ export function useListShipments<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListShipments<
-  TData = Awaited<ReturnType<typeof listShipments>>,
-  TError = ErrorRead | HTTPValidationError,
->(
-  params?: ListShipmentsParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShipments>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShipments>>, TError>
+}
 /**
+ * The caller's shipments: a courier's route by day and stop order, otherwise newest first.
+ * `delivery_date` keeps only that day's.
  * @summary List Shipments
  */
-
 export function useListShipments<
   TData = Awaited<ReturnType<typeof listShipments>>,
   TError = ErrorRead | HTTPValidationError,
@@ -1794,11 +1786,31 @@ export function useListShipments<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShipments>>, TError>
+}
+/**
+ * The caller's shipments: a courier's route by day and stop order, otherwise newest first.
+ * `delivery_date` keeps only that day's.
+ * @summary List Shipments
+ */
+export function useListShipments<
+  TData = Awaited<ReturnType<typeof listShipments>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShipmentsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShipments>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShipments>>, TError>
+} {
   const queryOptions = getListShipmentsQueryOptions(params, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listShipments>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -1816,29 +1828,10 @@ export const createShipment = async (
   shipmentCreate: ShipmentCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getCreateShipmentUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(shipmentCreate),
   })
 }
@@ -1887,6 +1880,7 @@ export type CreateShipmentMutationError = ErrorRead | HTTPValidationError
 export type CreateShipmentMutationVariables = { data: ShipmentCreate }
 
 /**
+ * A customer sends a package. Sending the same `id` again returns the same shipment.
  * @summary Create Shipment
  */
 export const useCreateShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -1923,29 +1917,10 @@ export const importShipments = async (
   shipmentImport: ShipmentImport,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead[]> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead[]>(getImportShipmentsUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(shipmentImport),
   })
 }
@@ -1994,6 +1969,9 @@ export type ImportShipmentsMutationError = ErrorRead
 export type ImportShipmentsMutationVariables = { data: ShipmentImport }
 
 /**
+ * A store sends up to 500 shipments at once, e.g. from a spreadsheet of its orders. Either
+ * all are made or none: a bad row fails the whole import (422, with the row in the error), and
+ * an id already used refuses it (409).
  * @summary Import Shipments
  */
 export const useImportShipments = <TError = ErrorRead, TContext = unknown>(
@@ -2034,7 +2012,12 @@ export const getShipment = async (
 }
 
 export const getGetShipmentQueryKey = (shipmentId: string) => {
-  return [`/api/shipments/${shipmentId}`] as const
+  const queryKey = [`/api/shipments/${shipmentId}`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getShipment>>,
+    ErrorRead | HTTPValidationError
+  >
 }
 
 export const getGetShipmentQueryOptions = <
@@ -2060,13 +2043,14 @@ export const getGetShipmentQueryOptions = <
     enabled: shipmentId !== null && shipmentId !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getShipment>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getShipment>>, TError>
   }
 }
 
 export type GetShipmentQueryResult = NonNullable<Awaited<ReturnType<typeof getShipment>>>
 export type GetShipmentQueryError = ErrorRead | HTTPValidationError
 
+/** @summary Get Shipment */
 export function useGetShipment<
   TData = Awaited<ReturnType<typeof getShipment>>,
   TError = ErrorRead | HTTPValidationError,
@@ -2085,7 +2069,10 @@ export function useGetShipment<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getShipment>>, TError>
+}
+/** @summary Get Shipment */
 export function useGetShipment<
   TData = Awaited<ReturnType<typeof getShipment>>,
   TError = ErrorRead | HTTPValidationError,
@@ -2104,7 +2091,10 @@ export function useGetShipment<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getShipment>>, TError>
+}
+/** @summary Get Shipment */
 export function useGetShipment<
   TData = Awaited<ReturnType<typeof getShipment>>,
   TError = ErrorRead | HTTPValidationError,
@@ -2115,11 +2105,10 @@ export function useGetShipment<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary Get Shipment
- */
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getShipment>>, TError>
+}
+/** @summary Get Shipment */
 export function useGetShipment<
   TData = Awaited<ReturnType<typeof getShipment>>,
   TError = ErrorRead | HTTPValidationError,
@@ -2130,11 +2119,13 @@ export function useGetShipment<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getShipment>>, TError>
+} {
   const queryOptions = getGetShipmentQueryOptions(shipmentId, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getShipment>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -2155,29 +2146,10 @@ export const assignShipment = async (
   assignmentCreate: AssignmentCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getAssignShipmentUrl(shipmentId), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(assignmentCreate),
   })
 }
@@ -2226,6 +2198,9 @@ export type AssignShipmentMutationError = ErrorRead | HTTPValidationError
 export type AssignShipmentMutationVariables = { shipmentId: string; data: AssignmentCreate }
 
 /**
+ * Put a shipment in the warehouse last on a courier's route (admins only). The courier must
+ * be an active courier of the same country, with room in the vehicle for its packages (every
+ * package on the route counts until it's delivered).
  * @summary Assign Shipment
  */
 export const useAssignShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -2262,29 +2237,10 @@ export const recordCourierAction = async (
   courierActionCreate: CourierActionCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getRecordCourierActionUrl(shipmentId), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(courierActionCreate),
   })
 }
@@ -2335,6 +2291,8 @@ export type RecordCourierActionMutationError = ErrorRead | HTTPValidationError
 export type RecordCourierActionMutationVariables = { shipmentId: string; data: CourierActionCreate }
 
 /**
+ * The courier starts, delivers, fails or retries a stop on their route. Sending the same `id`
+ * again returns the shipment as it is, so a phone can retry after losing the connection.
  * @summary Record Courier Action
  */
 export const useRecordCourierAction = <
@@ -2426,6 +2384,8 @@ export type UndoCourierActionMutationError = ErrorRead | HTTPValidationError
 export type UndoCourierActionMutationVariables = { shipmentId: string; eventId: string }
 
 /**
+ * The courier takes back their own last delivered or failed mark, made by mistake. Asking
+ * again once it's gone returns the shipment as it is.
  * @summary Undo Courier Action
  */
 export const useUndoCourierAction = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -2478,7 +2438,12 @@ export const getGetProofQueryKey = (
   eventId: string,
   kind: 'photo' | 'signature',
 ) => {
-  return [`/api/shipments/${shipmentId}/events/${eventId}/proofs/${kind}`] as const
+  const queryKey = [`/api/shipments/${shipmentId}/events/${eventId}/proofs/${kind}`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof getProof>>,
+    ErrorRead | HTTPValidationError
+  >
 }
 
 export const getGetProofQueryOptions = <
@@ -2512,13 +2477,18 @@ export const getGetProofQueryOptions = <
       kind !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof getProof>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProof>>, TError>
   }
 }
 
 export type GetProofQueryResult = NonNullable<Awaited<ReturnType<typeof getProof>>>
 export type GetProofQueryError = ErrorRead | HTTPValidationError
 
+/**
+ * The photo or signature of a delivery, or the photo of a failed visit, for anyone who can
+ * see the shipment.
+ * @summary Get Proof
+ */
 export function useGetProof<
   TData = Awaited<ReturnType<typeof getProof>>,
   TError = ErrorRead | HTTPValidationError,
@@ -2539,7 +2509,14 @@ export function useGetProof<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProof>>, TError>
+}
+/**
+ * The photo or signature of a delivery, or the photo of a failed visit, for anyone who can
+ * see the shipment.
+ * @summary Get Proof
+ */
 export function useGetProof<
   TData = Awaited<ReturnType<typeof getProof>>,
   TError = ErrorRead | HTTPValidationError,
@@ -2560,24 +2537,14 @@ export function useGetProof<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useGetProof<
-  TData = Awaited<ReturnType<typeof getProof>>,
-  TError = ErrorRead | HTTPValidationError,
->(
-  shipmentId: string,
-  eventId: string,
-  kind: 'photo' | 'signature',
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProof>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProof>>, TError>
+}
 /**
+ * The photo or signature of a delivery, or the photo of a failed visit, for anyone who can
+ * see the shipment.
  * @summary Get Proof
  */
-
 export function useGetProof<
   TData = Awaited<ReturnType<typeof getProof>>,
   TError = ErrorRead | HTTPValidationError,
@@ -2590,11 +2557,33 @@ export function useGetProof<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProof>>, TError>
+}
+/**
+ * The photo or signature of a delivery, or the photo of a failed visit, for anyone who can
+ * see the shipment.
+ * @summary Get Proof
+ */
+export function useGetProof<
+  TData = Awaited<ReturnType<typeof getProof>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  eventId: string,
+  kind: 'photo' | 'signature',
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getProof>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProof>>, TError>
+} {
   const queryOptions = getGetProofQueryOptions(shipmentId, eventId, kind, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProof>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -2621,29 +2610,10 @@ export const uploadProof = async (
   uploadProofBody: Blob,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getUploadProofUrl(shipmentId, eventId, kind), {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'image/jpeg', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'image/jpeg' }, options?.headers),
     body: uploadProofBody,
   })
 }
@@ -2697,6 +2667,9 @@ export type UploadProofMutationVariables = {
 }
 
 /**
+ * The courier attaches the photo or the signature to their own delivery, or the photo of a
+ * failed visit that shows they went: a JPEG or PNG of up to 5 MB, sent as the request body.
+ * Sending it again replaces it.
  * @summary Upload Proof
  */
 export const useUploadProof = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -2732,29 +2705,10 @@ export const updateInstructions = async (
   instructionsUpdate: InstructionsUpdate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getUpdateInstructionsUrl(shipmentId), {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(instructionsUpdate),
   })
 }
@@ -2805,6 +2759,7 @@ export type UpdateInstructionsMutationError = ErrorRead | HTTPValidationError
 export type UpdateInstructionsMutationVariables = { shipmentId: string; data: InstructionsUpdate }
 
 /**
+ * The customer changes what the courier should know to deliver, until it's delivered.
  * @summary Update Instructions
  */
 export const useUpdateInstructions = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -2841,29 +2796,10 @@ export const updateLoad = async (
   loadUpdate: LoadUpdate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getUpdateLoadUrl(shipmentId), {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(loadUpdate),
   })
 }
@@ -2912,6 +2848,8 @@ export type UpdateLoadMutationError = ErrorRead | HTTPValidationError
 export type UpdateLoadMutationVariables = { shipmentId: string; data: LoadUpdate }
 
 /**
+ * The courier scans a package of their route into the vehicle at the warehouse, before going
+ * out, or takes it out again. Loading twice keeps the first time.
  * @summary Update Load
  */
 export const useUpdateLoad = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -2953,7 +2891,12 @@ export const listMessages = async (
 }
 
 export const getListMessagesQueryKey = (shipmentId: string) => {
-  return [`/api/shipments/${shipmentId}/messages`] as const
+  const queryKey = [`/api/shipments/${shipmentId}/messages`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listMessages>>,
+    ErrorRead | HTTPValidationError
+  >
 }
 
 export const getListMessagesQueryOptions = <
@@ -2979,13 +2922,17 @@ export const getListMessagesQueryOptions = <
     enabled: shipmentId !== null && shipmentId !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof listMessages>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMessages>>, TError>
   }
 }
 
 export type ListMessagesQueryResult = NonNullable<Awaited<ReturnType<typeof listMessages>>>
 export type ListMessagesQueryError = ErrorRead | HTTPValidationError
 
+/**
+ * The shipment's conversation, oldest first.
+ * @summary List Messages
+ */
 export function useListMessages<
   TData = Awaited<ReturnType<typeof listMessages>>,
   TError = ErrorRead | HTTPValidationError,
@@ -3004,7 +2951,13 @@ export function useListMessages<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMessages>>, TError>
+}
+/**
+ * The shipment's conversation, oldest first.
+ * @summary List Messages
+ */
 export function useListMessages<
   TData = Awaited<ReturnType<typeof listMessages>>,
   TError = ErrorRead | HTTPValidationError,
@@ -3023,22 +2976,13 @@ export function useListMessages<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListMessages<
-  TData = Awaited<ReturnType<typeof listMessages>>,
-  TError = ErrorRead | HTTPValidationError,
->(
-  shipmentId: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMessages>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMessages>>, TError>
+}
 /**
+ * The shipment's conversation, oldest first.
  * @summary List Messages
  */
-
 export function useListMessages<
   TData = Awaited<ReturnType<typeof listMessages>>,
   TError = ErrorRead | HTTPValidationError,
@@ -3049,11 +2993,30 @@ export function useListMessages<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMessages>>, TError>
+}
+/**
+ * The shipment's conversation, oldest first.
+ * @summary List Messages
+ */
+export function useListMessages<
+  TData = Awaited<ReturnType<typeof listMessages>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMessages>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMessages>>, TError>
+} {
   const queryOptions = getListMessagesQueryOptions(shipmentId, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listMessages>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -3073,29 +3036,10 @@ export const sendMessage = async (
   messageCreate: MessageCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<MessageRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<MessageRead>(getSendMessageUrl(shipmentId), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(messageCreate),
   })
 }
@@ -3144,6 +3088,8 @@ export type SendMessageMutationError = ErrorRead | HTTPValidationError
 export type SendMessageMutationVariables = { shipmentId: string; data: MessageCreate }
 
 /**
+ * Add a message. Sending the same id again by the same person returns the first one (200);
+ * an id someone else used answers 409 message_id_taken.
  * @summary Send Message
  */
 export const useSendMessage = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -3180,29 +3126,10 @@ export const updatePoint = async (
   pointUpdate: PointUpdate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getUpdatePointUrl(shipmentId), {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(pointUpdate),
   })
 }
@@ -3251,6 +3178,8 @@ export type UpdatePointMutationError = ErrorRead | HTTPValidationError
 export type UpdatePointMutationVariables = { shipmentId: string; data: PointUpdate }
 
 /**
+ * Where the address is on the map, as the customer, the courier or an admin geocoded it.
+ * Not after delivery, when the route no longer needs it.
  * @summary Update Point
  */
 export const useUpdatePoint = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -3286,29 +3215,10 @@ export const rateShipment = async (
   ratingCreate: RatingCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getRateShipmentUrl(shipmentId), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(ratingCreate),
   })
 }
@@ -3357,6 +3267,7 @@ export type RateShipmentMutationError = ErrorRead | HTTPValidationError
 export type RateShipmentMutationVariables = { shipmentId: string; data: RatingCreate }
 
 /**
+ * The customer rates their delivered shipment, 1 to 5 stars; rating again replaces it.
  * @summary Rate Shipment
  */
 export const useRateShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -3441,6 +3352,7 @@ export type ReceiveShipmentMutationError = ErrorRead | HTTPValidationError
 export type ReceiveShipmentMutationVariables = { shipmentId: string }
 
 /**
+ * The package reached the warehouse (admins only).
  * @summary Receive Shipment
  */
 export const useReceiveShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -3478,29 +3390,10 @@ export const rescheduleShipment = async (
   rescheduleCreate: RescheduleCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getRescheduleShipmentUrl(shipmentId), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(rescheduleCreate),
   })
 }
@@ -3551,6 +3444,9 @@ export type RescheduleShipmentMutationError = ErrorRead | HTTPValidationError
 export type RescheduleShipmentMutationVariables = { shipmentId: string; data: RescheduleCreate }
 
 /**
+ * After a failed visit, the customer picks new hours (and may leave new instructions). The
+ * shipment goes back on the same courier's route, last; if the admin already took it off, it
+ * waits in the warehouse. Not after a refusal, nor after three failed visits.
  * @summary Reschedule Shipment
  */
 export const useRescheduleShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -3636,6 +3532,8 @@ export type ReturnShipmentMutationError = ErrorRead | HTTPValidationError
 export type ReturnShipmentMutationVariables = { shipmentId: string }
 
 /**
+ * Take a shipment off a route, not started yet or failed, back to the warehouse (admins
+ * only).
  * @summary Return Shipment
  */
 export const useReturnShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -3672,29 +3570,10 @@ export const requestReturn = async (
   returnCreate: ReturnCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getRequestReturnUrl(shipmentId), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(returnCreate),
   })
 }
@@ -3743,6 +3622,8 @@ export type RequestReturnMutationError = ErrorRead | HTTPValidationError
 export type RequestReturnMutationVariables = { shipmentId: string; data: ReturnCreate }
 
 /**
+ * The customer asks for a delivered package to be collected back from the recipient: a new
+ * pickup at the same address, linked to the delivery. One return per delivery.
  * @summary Request Return
  */
 export const useRequestReturn = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -3778,29 +3659,10 @@ export const updateVehicleSlot = async (
   slotUpdate: SlotUpdate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ShipmentRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ShipmentRead>(getUpdateVehicleSlotUrl(shipmentId), {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(slotUpdate),
   })
 }
@@ -3851,6 +3713,7 @@ export type UpdateVehicleSlotMutationError = ErrorRead | HTTPValidationError
 export type UpdateVehicleSlotMutationVariables = { shipmentId: string; data: SlotUpdate }
 
 /**
+ * The courier notes where the package is in their vehicle, while it's on board.
  * @summary Update Vehicle Slot
  */
 export const useUpdateVehicleSlot = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -3892,7 +3755,12 @@ export const track = async (
 }
 
 export const getTrackQueryKey = (trackingCode: string) => {
-  return [`/api/track/${trackingCode}`] as const
+  const queryKey = [`/api/track/${trackingCode}`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof track>>,
+    ErrorRead | HTTPValidationError
+  >
 }
 
 export const getTrackQueryOptions = <
@@ -3918,13 +3786,17 @@ export const getTrackQueryOptions = <
     enabled: trackingCode !== null && trackingCode !== undefined,
     ...queryOptions,
   } as UseQueryOptions<Awaited<ReturnType<typeof track>>, TError, TData> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof track>>, TError>
   }
 }
 
 export type TrackQueryResult = NonNullable<Awaited<ReturnType<typeof track>>>
 export type TrackQueryError = ErrorRead | HTTPValidationError
 
+/**
+ * Where a shipment stands, by its tracking code (letters in any case).
+ * @summary Track
+ */
 export function useTrack<
   TData = Awaited<ReturnType<typeof track>>,
   TError = ErrorRead | HTTPValidationError,
@@ -3943,7 +3815,13 @@ export function useTrack<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof track>>, TError>
+}
+/**
+ * Where a shipment stands, by its tracking code (letters in any case).
+ * @summary Track
+ */
 export function useTrack<
   TData = Awaited<ReturnType<typeof track>>,
   TError = ErrorRead | HTTPValidationError,
@@ -3962,22 +3840,13 @@ export function useTrack<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useTrack<
-  TData = Awaited<ReturnType<typeof track>>,
-  TError = ErrorRead | HTTPValidationError,
->(
-  trackingCode: string,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof track>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof track>>, TError>
+}
 /**
+ * Where a shipment stands, by its tracking code (letters in any case).
  * @summary Track
  */
-
 export function useTrack<
   TData = Awaited<ReturnType<typeof track>>,
   TError = ErrorRead | HTTPValidationError,
@@ -3988,11 +3857,30 @@ export function useTrack<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof track>>, TError>
+}
+/**
+ * Where a shipment stands, by its tracking code (letters in any case).
+ * @summary Track
+ */
+export function useTrack<
+  TData = Awaited<ReturnType<typeof track>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  trackingCode: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof track>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof track>>, TError>
+} {
   const queryOptions = getTrackQueryOptions(trackingCode, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof track>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -4027,7 +3915,12 @@ export const listUsers = async (
 }
 
 export const getListUsersQueryKey = (params?: ListUsersParams) => {
-  return [`/api/users`, ...(params ? [params] : [])] as const
+  const queryKey = [`/api/users`, ...(params ? [params] : [])] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<typeof listUsers>>,
+    ErrorRead | HTTPValidationError
+  >
 }
 
 export const getListUsersQueryOptions = <
@@ -4051,12 +3944,16 @@ export const getListUsersQueryOptions = <
     Awaited<ReturnType<typeof listUsers>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError> }
 }
 
 export type ListUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listUsers>>>
 export type ListUsersQueryError = ErrorRead | HTTPValidationError
 
+/**
+ * All accounts, newest first (admins only).
+ * @summary List Users
+ */
 export function useListUsers<
   TData = Awaited<ReturnType<typeof listUsers>>,
   TError = ErrorRead | HTTPValidationError,
@@ -4075,7 +3972,13 @@ export function useListUsers<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>
+}
+/**
+ * All accounts, newest first (admins only).
+ * @summary List Users
+ */
 export function useListUsers<
   TData = Awaited<ReturnType<typeof listUsers>>,
   TError = ErrorRead | HTTPValidationError,
@@ -4094,22 +3997,13 @@ export function useListUsers<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListUsers<
-  TData = Awaited<ReturnType<typeof listUsers>>,
-  TError = ErrorRead | HTTPValidationError,
->(
-  params?: ListUsersParams,
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>
+}
 /**
+ * All accounts, newest first (admins only).
  * @summary List Users
  */
-
 export function useListUsers<
   TData = Awaited<ReturnType<typeof listUsers>>,
   TError = ErrorRead | HTTPValidationError,
@@ -4120,11 +4014,30 @@ export function useListUsers<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>
+}
+/**
+ * All accounts, newest first (admins only).
+ * @summary List Users
+ */
+export function useListUsers<
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListUsersParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>
+} {
   const queryOptions = getListUsersQueryOptions(params, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listUsers>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -4142,29 +4055,10 @@ export const createUser = async (
   userCreate: UserCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<UserRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<UserRead>(getCreateUserUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(userCreate),
   })
 }
@@ -4213,6 +4107,7 @@ export type CreateUserMutationError = ErrorRead | HTTPValidationError
 export type CreateUserMutationVariables = { data: UserCreate }
 
 /**
+ * Create an account with any role, e.g. a courier (admins only).
  * @summary Create User
  */
 export const useCreateUser = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -4249,29 +4144,10 @@ export const setCourierCosts = async (
   courierCostsUpdate: CourierCostsUpdate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<UserRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<UserRead>(getSetCourierCostsUrl(userId), {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(courierCostsUpdate),
   })
 }
@@ -4320,6 +4196,8 @@ export type SetCourierCostsMutationError = ErrorRead | HTTPValidationError
 export type SetCourierCostsMutationVariables = { userId: number; data: CourierCostsUpdate }
 
 /**
+ * What an hour of a courier's work and a kilometer driven cost, to work out the cost of each
+ * delivery of their shifts (admins of the courier's country only).
  * @summary Set Courier Costs
  */
 export const useSetCourierCosts = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -4359,7 +4237,8 @@ export const listWebhooks = async (
 }
 
 export const getListWebhooksQueryKey = () => {
-  return [`/api/webhooks`] as const
+  const queryKey = [`/api/webhooks`] as const
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listWebhooks>>, ErrorRead>
 }
 
 export const getListWebhooksQueryOptions = <
@@ -4380,12 +4259,13 @@ export const getListWebhooksQueryOptions = <
     Awaited<ReturnType<typeof listWebhooks>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listWebhooks>>, TError> }
 }
 
 export type ListWebhooksQueryResult = NonNullable<Awaited<ReturnType<typeof listWebhooks>>>
 export type ListWebhooksQueryError = ErrorRead
 
+/** @summary List Webhooks */
 export function useListWebhooks<
   TData = Awaited<ReturnType<typeof listWebhooks>>,
   TError = ErrorRead,
@@ -4403,7 +4283,10 @@ export function useListWebhooks<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listWebhooks>>, TError>
+}
+/** @summary List Webhooks */
 export function useListWebhooks<
   TData = Awaited<ReturnType<typeof listWebhooks>>,
   TError = ErrorRead,
@@ -4421,7 +4304,10 @@ export function useListWebhooks<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listWebhooks>>, TError>
+}
+/** @summary List Webhooks */
 export function useListWebhooks<
   TData = Awaited<ReturnType<typeof listWebhooks>>,
   TError = ErrorRead,
@@ -4431,11 +4317,10 @@ export function useListWebhooks<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/**
- * @summary List Webhooks
- */
-
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listWebhooks>>, TError>
+}
+/** @summary List Webhooks */
 export function useListWebhooks<
   TData = Awaited<ReturnType<typeof listWebhooks>>,
   TError = ErrorRead,
@@ -4445,11 +4330,13 @@ export function useListWebhooks<
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listWebhooks>>, TError>
+} {
   const queryOptions = getListWebhooksQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listWebhooks>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -4467,29 +4354,10 @@ export const createWebhook = async (
   webhookCreate: WebhookCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<WebhookRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<WebhookRead>(getCreateWebhookUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(webhookCreate),
   })
 }
@@ -4535,6 +4403,7 @@ export type CreateWebhookMutationError = ErrorRead
 export type CreateWebhookMutationVariables = { data: WebhookCreate }
 
 /**
+ * A new webhook with its own secret. Only https URLs on public hosts; three per customer.
  * @summary Create Webhook
  */
 export const useCreateWebhook = <TError = ErrorRead, TContext = unknown>(
@@ -4617,9 +4486,7 @@ export type DeleteWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof 
 export type DeleteWebhookMutationError = ErrorRead | HTTPValidationError
 export type DeleteWebhookMutationVariables = { webhookId: string }
 
-/**
- * @summary Delete Webhook
- */
+/** @summary Delete Webhook */
 export const useDeleteWebhook = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
   options?: {
     mutation?: UseMutationOptions<
@@ -4702,6 +4569,7 @@ export type TestWebhookMutationError = ErrorRead | HTTPValidationError
 export type TestWebhookMutationVariables = { webhookId: string }
 
 /**
+ * Calls the webhook now with a `ping` and says how it answered, so the store can check it.
  * @summary Test Webhook
  */
 export const useTestWebhook = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -4740,7 +4608,8 @@ export const listZones = async (options?: Parameters<typeof apiFetch>[1]): Promi
 }
 
 export const getListZonesQueryKey = () => {
-  return [`/api/zones`] as const
+  const queryKey = [`/api/zones`] as const
+  return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listZones>>, ErrorRead>
 }
 
 export const getListZonesQueryOptions = <
@@ -4761,12 +4630,16 @@ export const getListZonesQueryOptions = <
     Awaited<ReturnType<typeof listZones>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listZones>>, TError> }
 }
 
 export type ListZonesQueryResult = NonNullable<Awaited<ReturnType<typeof listZones>>>
 export type ListZonesQueryError = ErrorRead
 
+/**
+ * The zones of the admin's country, by name.
+ * @summary List Zones
+ */
 export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorRead>(
   options: {
     query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>> &
@@ -4781,7 +4654,13 @@ export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TErr
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listZones>>, TError>
+}
+/**
+ * The zones of the admin's country, by name.
+ * @summary List Zones
+ */
 export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorRead>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>> &
@@ -4796,29 +4675,39 @@ export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TErr
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorRead>(
-  options?: {
-    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>>
-    request?: SecondParameter<typeof apiFetch>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listZones>>, TError>
+}
 /**
+ * The zones of the admin's country, by name.
  * @summary List Zones
  */
-
 export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorRead>(
   options?: {
     query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>>
     request?: SecondParameter<typeof apiFetch>
   },
   queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listZones>>, TError>
+}
+/**
+ * The zones of the admin's country, by name.
+ * @summary List Zones
+ */
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorRead>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listZones>>, TError>
+} {
   const queryOptions = getListZonesQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
-    queryKey: DataTag<QueryKey, TData, TError>
+    queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listZones>>, TError>
   }
 
   return withQueryKey(query, queryOptions.queryKey)
@@ -4836,29 +4725,10 @@ export const createZone = async (
   zoneCreate: ZoneCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ZoneRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ZoneRead>(getCreateZoneUrl(), {
     ...options,
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(zoneCreate),
   })
 }
@@ -4907,6 +4777,7 @@ export type CreateZoneMutationError = ErrorRead | HTTPValidationError
 export type CreateZoneMutationVariables = { data: ZoneCreate }
 
 /**
+ * A new zone. Its districts can't be in another zone of the country.
  * @summary Create Zone
  */
 export const useCreateZone = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -4973,6 +4844,9 @@ export type AssignByZoneMutationResult = NonNullable<Awaited<ReturnType<typeof a
 export type AssignByZoneMutationError = ErrorRead
 
 /**
+ * Puts on a route every shipment of the admin's country that is waiting for one and due
+ * today or earlier: deliveries in the warehouse and pickups just ordered. Each goes last on the
+ * route of its district's courier, oldest first, while its packages fit. The rest stay waiting.
  * @summary Assign By Zone
  */
 export const useAssignByZone = <TError = ErrorRead, TContext = unknown>(
@@ -5047,6 +4921,7 @@ export type DeleteZoneMutationError = ErrorRead | HTTPValidationError
 export type DeleteZoneMutationVariables = { zoneId: number }
 
 /**
+ * Removes the zone; the shipments already on routes stay where they are.
  * @summary Delete Zone
  */
 export const useDeleteZone = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
@@ -5082,29 +4957,10 @@ export const updateZone = async (
   zoneCreate: ZoneCreate,
   options?: Parameters<typeof apiFetch>[1],
 ): Promise<ZoneRead> => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit['headers']>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Symbol.iterator in h) {
-      return Object.fromEntries(
-        Array.from(
-          h as Iterable<Iterable<string>>,
-          (entry) => Array.from(entry) as [string, string],
-        ),
-      )
-    }
-    const headers: Record<string, string | readonly string[]> = {}
-    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
-      if (value !== undefined) headers[name] = value
-    }
-    return headers
-  }
   return apiFetch<ZoneRead>(getUpdateZoneUrl(zoneId), {
     ...options,
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(zoneCreate),
   })
 }
@@ -5153,6 +5009,7 @@ export type UpdateZoneMutationError = ErrorRead | HTTPValidationError
 export type UpdateZoneMutationVariables = { zoneId: number; data: ZoneCreate }
 
 /**
+ * Replaces the zone's name, districts and courier.
  * @summary Update Zone
  */
 export const useUpdateZone = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
