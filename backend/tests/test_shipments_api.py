@@ -742,3 +742,54 @@ async def test_the_customer_asks_to_collect_a_delivered_package_back(
         f"/api/shipments/{not_yet['id']}/return-request", json=hours, headers=w.h["customer"]
     )
     assert early.status_code == 409
+
+
+async def test_a_shipment_is_for_today_or_a_day_up_to_60_days_ahead(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    from datetime import timedelta
+
+    from app.countries import COUNTRIES
+
+    w = await world(client, create_user)
+    today = COUNTRIES[CountryCode.AR].today()
+    assert (await w.order())["delivery_date"] == today.isoformat()
+    later = await w.order(delivery_date=(today + timedelta(days=3)).isoformat())
+    assert later["delivery_date"] == (today + timedelta(days=3)).isoformat()
+    for wrong in (today - timedelta(days=1), today + timedelta(days=61)):
+        response = await client.post(
+            "/api/shipments",
+            json=ORDER | {"delivery_date": wrong.isoformat()},
+            headers=w.h["customer"],
+        )
+        assert (response.status_code, response.json()["detail"]) == (422, "date_out_of_range")
+    only_later = await client.get(
+        "/api/shipments",
+        params={"delivery_date": later["delivery_date"]},
+        headers=w.h["customer"],
+    )
+    assert [s["id"] for s in only_later.json()] == [later["id"]]
+
+
+async def test_a_delivery_for_adults_needs_the_courier_to_check_their_age(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route(requires_adult=True, requires_photo=True, urgent=True)
+    assert (shipment["requires_adult"], shipment["requires_photo"], shipment["urgent"]) == (
+        True,
+        True,
+        True,
+    )
+    assert (await w.act(shipment["id"], "start")).status_code == 200
+    refused = await w.act(shipment["id"], "deliver", received_by="Lucía")
+    assert (refused.status_code, refused.json()["detail"]) == (409, "adult_check_required")
+    done = await w.act(shipment["id"], "deliver", received_by="Lucía", adult_checked=True)
+    assert done.status_code == 200, done.text
+    assert done.json()["history"][-1]["adult_checked"] is True
+    response = await client.post(
+        "/api/shipments",
+        json=ORDER | {"kind": "pickup", "requires_adult": True},
+        headers=w.h["customer"],
+    )
+    assert response.status_code == 422

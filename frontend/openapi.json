@@ -37,6 +37,11 @@
             "title": "Action",
             "type": "string"
           },
+          "adult_checked": {
+            "default": false,
+            "title": "Adult Checked",
+            "type": "boolean"
+          },
           "at": {
             "anyOf": [
               {
@@ -192,7 +197,9 @@
               "payment_required",
               "not_on_route",
               "tracking_not_found",
-              "already_returning"
+              "already_returning",
+              "date_out_of_range",
+              "adult_check_required"
             ],
             "title": "Detail",
             "type": "string"
@@ -476,6 +483,18 @@
       "RescheduleCreate": {
         "description": "The customer asks for another try after a failed delivery: new hours, and optionally new\ninstructions (left as they were when absent).",
         "properties": {
+          "delivery_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Date"
+          },
           "notes": {
             "anyOf": [
               {
@@ -510,6 +529,18 @@
       "ReturnCreate": {
         "description": "The customer asks for a delivered shipment to be collected back from the recipient, at\nthese hours.",
         "properties": {
+          "delivery_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Date"
+          },
           "notes": {
             "anyOf": [
               {
@@ -563,6 +594,18 @@
               }
             ],
             "title": "Courier Id"
+          },
+          "delivery_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Date"
           },
           "start": {
             "anyOf": [
@@ -638,6 +681,18 @@
             ],
             "title": "Cod Minor"
           },
+          "delivery_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Date"
+          },
           "district": {
             "maxLength": 120,
             "minLength": 1,
@@ -698,6 +753,26 @@
             "title": "Recipient",
             "type": "string"
           },
+          "requires_adult": {
+            "default": false,
+            "title": "Requires Adult",
+            "type": "boolean"
+          },
+          "requires_photo": {
+            "default": false,
+            "title": "Requires Photo",
+            "type": "boolean"
+          },
+          "requires_signature": {
+            "default": false,
+            "title": "Requires Signature",
+            "type": "boolean"
+          },
+          "urgent": {
+            "default": false,
+            "title": "Urgent",
+            "type": "boolean"
+          },
           "window_end": {
             "format": "time",
             "title": "Window End",
@@ -733,6 +808,11 @@
               }
             ],
             "title": "Accuracy M"
+          },
+          "adult_checked": {
+            "default": false,
+            "title": "Adult Checked",
+            "type": "boolean"
           },
           "at": {
             "format": "date-time",
@@ -901,6 +981,18 @@
             "title": "Customer Id",
             "type": "integer"
           },
+          "delivery_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Date"
+          },
           "delivery_pin": {
             "anyOf": [
               {
@@ -1056,6 +1148,21 @@
             "title": "Recipient",
             "type": "string"
           },
+          "requires_adult": {
+            "default": false,
+            "title": "Requires Adult",
+            "type": "boolean"
+          },
+          "requires_photo": {
+            "default": false,
+            "title": "Requires Photo",
+            "type": "boolean"
+          },
+          "requires_signature": {
+            "default": false,
+            "title": "Requires Signature",
+            "type": "boolean"
+          },
           "return_of_id": {
             "anyOf": [
               {
@@ -1085,6 +1192,11 @@
           "tracking_code": {
             "title": "Tracking Code",
             "type": "string"
+          },
+          "urgent": {
+            "default": false,
+            "title": "Urgent",
+            "type": "boolean"
           },
           "vehicle_slot": {
             "anyOf": [
@@ -2009,7 +2121,7 @@
     },
     "/api/shipments": {
       "get": {
-        "description": "The caller's shipments: a courier's route in stop order, otherwise newest first.",
+        "description": "The caller's shipments: a courier's route by day and stop order, otherwise newest first.\n`delivery_date` keeps only that day's.",
         "operationId": "list_shipments",
         "parameters": [
           {
@@ -2026,6 +2138,23 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "delivery_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Delivery Date"
             }
           }
         ],

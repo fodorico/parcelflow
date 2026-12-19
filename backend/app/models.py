@@ -1,12 +1,14 @@
 """Database tables. Every model must be importable from here so Alembic can see it."""
 
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time
 from enum import StrEnum
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Enum,
     Float,
@@ -16,6 +18,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
     Uuid,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -142,6 +145,7 @@ class Shipment(Base):
         CheckConstraint("cod_minor IS NULL OR cod_minor > 0", name="cod_positive"),
         CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="point_complete"),
         CheckConstraint("kind = 'delivery' OR cod_minor IS NULL", name="no_cash_on_pickup"),
+        CheckConstraint("kind = 'delivery' OR NOT requires_adult", name="no_age_check_on_pickup"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
@@ -175,6 +179,17 @@ class Shipment(Base):
     cod_minor: Mapped[int | None] = mapped_column(BigInteger)
     # Where the courier put the package in the vehicle ("Atrás, estante 2"), to find it fast.
     vehicle_slot: Mapped[str | None] = mapped_column(String(40))
+    # The day it's delivered (or collected), in the country's time zone.
+    delivery_date: Mapped[date] = mapped_column(
+        Date, index=True, server_default=func.current_date()
+    )
+    # The customer asked for it first: route optimization puts it before the others.
+    urgent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # What the courier must collect to close the delivery, beyond who received it.
+    requires_photo: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    requires_signature: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Regulated goods: the courier confirms the recipient showed they are of age.
+    requires_adult: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     kind: Mapped[ShipmentKind] = mapped_column(
         _enum(ShipmentKind, 16), default=ShipmentKind.DELIVERY, server_default="delivery"
     )
@@ -236,6 +251,8 @@ class ShipmentEvent(Base):
     # Proof of delivery: who received it, and where the phone was if the courier shared it (also
     # kept on a failed visit).
     received_by: Mapped[str | None] = mapped_column(String(120))
+    # On a delivery that required it: the courier saw that the recipient is of age.
+    adult_checked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     accuracy_m: Mapped[float | None] = mapped_column(Float)

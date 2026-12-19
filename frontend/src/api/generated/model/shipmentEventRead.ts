@@ -11,6 +11,7 @@ import type { ShipmentStatus } from './shipmentStatus'
 
 export interface ShipmentEventRead {
   accuracy_m: number | null
+  adult_checked?: boolean
   at: string
   by_role: Role
   courier_id: number | null

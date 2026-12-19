@@ -87,6 +87,14 @@ export const en = {
     comingSoon: 'Your workspace is on its way: this is where the next features will appear.',
   },
   shipments: {
+    deliveryDate: 'For {{date}}',
+    urgent: 'Urgent',
+    requires: {
+      line: 'Needs {{needs}}',
+      photo: 'a photo',
+      signature: 'a signature',
+      adult: 'checking the recipient is of age',
+    },
     kind: {
       pickup: 'Pickup',
       return: 'Return',
@@ -143,6 +151,12 @@ export const en = {
       notes: 'Notes (optional)',
       cod: 'Collect on delivery (optional)',
       pickup: 'Pickup: a courier collects the package at this address and brings it to us',
+      deliveryDate: 'Delivery day',
+      options: 'Options',
+      urgent: 'Urgent: the courier goes there first',
+      requiresPhoto: 'Photo required on delivery',
+      requiresSignature: 'Signature required on delivery',
+      requiresAdult: 'The recipient must be of age (checked on delivery)',
     },
     new: {
       open: 'New shipment',
@@ -194,6 +208,9 @@ export const en = {
       start: 'Head there',
       deliver: 'Delivered',
       collect: 'Collected',
+      adultChecked: 'I checked the recipient is of age',
+      signatureInApp: 'This delivery needs a signature: close it from the Reparto app.',
+      photoRequired: 'Photo (required)',
       fail: 'Not delivered',
       retry: 'Try again',
       undo: 'Undo',
@@ -322,6 +339,8 @@ export const en = {
       'This shipment is paid on delivery: pick whether they paid in cash or by transfer.',
     not_on_route: 'That shipment is no longer in your vehicle.',
     already_returning: 'A return of this shipment was already requested.',
+    date_out_of_range: 'Pick a day from today up to 60 days ahead.',
+    adult_check_required: 'Confirm that you checked the recipient is of age.',
     tracking_not_found:
       "There's no shipment with that code. Check that it's complete, like PF-ABCD2345.",
     cannot_reschedule:

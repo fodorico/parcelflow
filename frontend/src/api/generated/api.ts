@@ -1067,7 +1067,8 @@ export const getListShipmentsUrl = (params?: ListShipmentsParams) => {
 }
 
 /**
- * The caller's shipments: a courier's route in stop order, otherwise newest first.
+ * The caller's shipments: a courier's route by day and stop order, otherwise newest first.
+ * `delivery_date` keeps only that day's.
  * @summary List Shipments
  */
 export const listShipments = async (

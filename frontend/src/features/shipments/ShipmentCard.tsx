@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ShipmentRead } from '../../api/generated/model'
-import { hour, money } from './format'
+import { day, hour, money } from './format'
 import { Conversation } from './Conversation'
 import { History } from './History'
 import { StatusBadge } from './StatusBadge'
@@ -40,6 +40,12 @@ export function ShipmentCard({
               })}{' '}
               · {t('shipments.packages', { count: shipment.packages })}
             </p>
+            {shipment.delivery_date ? (
+              <p className="text-sm text-base-content/80">
+                {t('shipments.deliveryDate', { date: day(shipment.delivery_date, i18n.language) })}
+              </p>
+            ) : null}
+            <Requirements shipment={shipment} />
             {shipment.notes ? <p className="text-sm">{shipment.notes}</p> : null}
             {shipment.cod_minor ? (
               <p className="text-sm font-medium">
@@ -59,6 +65,9 @@ export function ShipmentCard({
             ) : null}
           </div>
           <div className="flex flex-wrap gap-1">
+            {shipment.urgent ? (
+              <span className="badge badge-warning whitespace-nowrap">{t('shipments.urgent')}</span>
+            ) : null}
             {shipment.kind === 'pickup' ? (
               <span className="badge badge-outline whitespace-nowrap">
                 {t(shipment.return_of_id ? 'shipments.kind.return' : 'shipments.kind.pickup')}
@@ -117,4 +126,16 @@ function useUnread(shipmentId: string, total: number): number {
     }
   }, [])
   return unread(shipmentId, total)
+}
+
+/** What the courier must collect to close the delivery, as one line. */
+function Requirements({ shipment }: { shipment: ShipmentRead }) {
+  const { t } = useTranslation()
+  const needs = [
+    shipment.requires_photo ? t('shipments.requires.photo') : null,
+    shipment.requires_signature ? t('shipments.requires.signature') : null,
+    shipment.requires_adult ? t('shipments.requires.adult') : null,
+  ].filter((need) => need !== null)
+  if (needs.length === 0) return null
+  return <p className="text-sm">{t('shipments.requires.line', { needs: needs.join(', ') })}</p>
 }

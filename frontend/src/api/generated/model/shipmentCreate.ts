@@ -21,6 +21,7 @@ export interface ShipmentCreate {
    */
   city: string
   cod_minor?: number | null
+  delivery_date?: string | null
   /**
    * @minLength 1
    * @maxLength 120
@@ -40,6 +41,10 @@ export interface ShipmentCreate {
    * @maxLength 120
    */
   recipient: string
+  requires_adult?: boolean
+  requires_photo?: boolean
+  requires_signature?: boolean
+  urgent?: boolean
   window_end: string
   window_start: string
 }

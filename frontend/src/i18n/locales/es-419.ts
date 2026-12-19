@@ -90,6 +90,14 @@ export const es419: Translation = {
     comingSoon: 'Tu espacio de trabajo está en camino: acá van a aparecer las próximas funciones.',
   },
   shipments: {
+    deliveryDate: 'Para el {{date}}',
+    urgent: 'Urgente',
+    requires: {
+      line: 'Pide {{needs}}',
+      photo: 'una foto',
+      signature: 'una firma',
+      adult: 'verificar que quien recibe es mayor de edad',
+    },
     kind: {
       pickup: 'Retiro',
       return: 'Devolución',
@@ -146,6 +154,12 @@ export const es419: Translation = {
       notes: 'Notas (opcional)',
       cod: 'Cobrar al entregar (opcional)',
       pickup: 'Retiro: un repartidor busca el paquete en esta dirección y lo trae',
+      deliveryDate: 'Día de entrega',
+      options: 'Opciones',
+      urgent: 'Urgente: el repartidor va primero',
+      requiresPhoto: 'Foto obligatoria al entregar',
+      requiresSignature: 'Firma obligatoria al entregar',
+      requiresAdult: 'Quien recibe debe ser mayor de edad (se verifica al entregar)',
     },
     new: {
       open: 'Nuevo envío',
@@ -197,6 +211,9 @@ export const es419: Translation = {
       start: 'Salir a entregar',
       deliver: 'Entregado',
       collect: 'Retirado',
+      adultChecked: 'Verifiqué que quien recibe es mayor de edad',
+      signatureInApp: 'Esta entrega pide firma: cerrala desde la app Reparto.',
+      photoRequired: 'Foto (obligatoria)',
       fail: 'No entregado',
       retry: 'Reintentar',
       undo: 'Deshacer',
@@ -327,6 +344,8 @@ export const es419: Translation = {
       'Este envío se cobra al entregar: elegí si pagó en efectivo o por transferencia.',
     not_on_route: 'Ese envío ya no está en tu camioneta.',
     already_returning: 'Ya se pidió la devolución de este envío.',
+    date_out_of_range: 'Elegí un día desde hoy hasta 60 días adelante.',
+    adult_check_required: 'Confirmá que verificaste que quien recibe es mayor de edad.',
     tracking_not_found:
       'No encontramos un envío con ese código. Revisá que esté completo, por ejemplo PF-ABCD2345.',
     cannot_reschedule:

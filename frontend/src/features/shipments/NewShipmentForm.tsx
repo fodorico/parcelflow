@@ -28,10 +28,22 @@ const schema = z
     notes: z.string().trim().max(500, m('tooLong')),
     cod: z.string().refine((v) => v.trim() === '' || toMinor(v) !== null, m('amount')),
     pickup: z.boolean(),
+    deliveryDate: z.string().min(1, m('required')),
+    urgent: z.boolean(),
+    requiresPhoto: z.boolean(),
+    requiresSignature: z.boolean(),
+    requiresAdult: z.boolean(),
   })
   .refine((v) => v.windowStart < v.windowEnd, { path: ['windowEnd'], ...m('windowOrder') })
 
 type Values = z.input<typeof schema>
+
+/** Today on this device's calendar, as the date input writes it. */
+function localToday(): string {
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
 
 export function NewShipmentForm({
   onSubmit,
@@ -59,6 +71,11 @@ export function NewShipmentForm({
       notes: '',
       cod: '',
       pickup: false,
+      deliveryDate: localToday(),
+      urgent: false,
+      requiresPhoto: false,
+      requiresSignature: false,
+      requiresAdult: false,
     },
   })
   const pickup = useWatch({ control, name: 'pickup' })
@@ -82,6 +99,12 @@ export function NewShipmentForm({
             // A pickup collects nothing from anyone.
             cod_minor: v.pickup ? null : toMinor(v.cod),
             kind: v.pickup ? 'pickup' : 'delivery',
+            delivery_date: v.deliveryDate,
+            urgent: v.urgent,
+            requires_photo: v.requiresPhoto,
+            requires_signature: v.requiresSignature,
+            // A pickup hands nothing over: there is no age to check.
+            requires_adult: !v.pickup && v.requiresAdult,
           })
         })(event)
       }}
@@ -144,6 +167,31 @@ export function NewShipmentForm({
             {...register('notes')}
           />
         </div>
+        <FormField
+          label={t('shipments.fields.deliveryDate')}
+          type="date"
+          min={localToday()}
+          error={errors.deliveryDate?.message}
+          {...register('deliveryDate')}
+        />
+        <fieldset className="flex flex-col gap-1 sm:col-span-2">
+          <legend className="text-sm font-medium">{t('shipments.fields.options')}</legend>
+          {(
+            [
+              ['urgent', 'shipments.fields.urgent'],
+              ['requiresPhoto', 'shipments.fields.requiresPhoto'],
+              ['requiresSignature', 'shipments.fields.requiresSignature'],
+              ['requiresAdult', 'shipments.fields.requiresAdult'],
+            ] as const
+          ).map(([name, label]) =>
+            name === 'requiresAdult' && pickup ? null : (
+              <label key={name} className="flex cursor-pointer items-center gap-2">
+                <input type="checkbox" className="checkbox checkbox-sm" {...register(name)} />
+                <span className="text-sm">{t(label)}</span>
+              </label>
+            ),
+          )}
+        </fieldset>
         <label className="flex cursor-pointer items-center gap-2 sm:col-span-2">
           <input type="checkbox" className="checkbox checkbox-sm" {...register('pickup')} />
           <span className="text-sm">{t('shipments.fields.pickup')}</span>

@@ -13,5 +13,6 @@ import type { PointUpdate } from './pointUpdate'
  */
 export interface RouteOptimizationCreate {
   courier_id?: number | null
+  delivery_date?: string | null
   start?: PointUpdate | null
 }

@@ -10,6 +10,7 @@
  * these hours.
  */
 export interface ReturnCreate {
+  delivery_date?: string | null
   notes?: string | null
   window_end: string
   window_start: string

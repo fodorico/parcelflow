@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -50,6 +50,8 @@ ErrorCode = Literal[
     "not_on_route",
     "tracking_not_found",
     "already_returning",
+    "date_out_of_range",
+    "adult_check_required",
 ]
 
 
@@ -173,6 +175,14 @@ class ShipmentCreate(BaseModel):
     cod_minor: int | None = Field(default=None, gt=0, le=100_000_000_000)
     # A pickup: the courier collects the package at the address and brings it to the warehouse.
     kind: ShipmentKind = ShipmentKind.DELIVERY
+    # The day to deliver it, from today up to 60 days ahead in the customer's country; today
+    # when absent.
+    delivery_date: date | None = None
+    urgent: bool = False
+    requires_photo: bool = False
+    requires_signature: bool = False
+    # For regulated goods: the courier checks the recipient is of age. Not on a pickup.
+    requires_adult: bool = False
 
     @model_validator(mode="after")
     def _window_in_order(self) -> Self:
@@ -180,6 +190,8 @@ class ShipmentCreate(BaseModel):
             raise ValueError("window_end is before window_start")
         if self.kind == ShipmentKind.PICKUP and self.cod_minor is not None:
             raise ValueError("a pickup collects no cash")
+        if self.kind == ShipmentKind.PICKUP and self.requires_adult:
+            raise ValueError("a pickup hands nothing over, so there is no age to check")
         return self
 
 
@@ -190,6 +202,8 @@ class ReturnCreate(BaseModel):
     window_start: time
     window_end: time
     notes: Text500 | None = None
+    # The day of the visit; today when absent.
+    delivery_date: date | None = None
 
     @model_validator(mode="after")
     def _window_in_order(self) -> Self:
@@ -230,6 +244,8 @@ class CourierActionCreate(BaseModel):
     pin: Annotated[str, StringConstraints(pattern=r"^[0-9]{4}$")] | None = None
     # Only on the delivery of a cash-on-delivery shipment, and required there: how it was paid.
     payment_method: PaymentMethod | None = None
+    # Only on a delivery, and required (true) where the shipment requires an adult recipient.
+    adult_checked: bool = False
 
     @model_validator(mode="after")
     def _fields_match_action(self) -> Self:
@@ -243,6 +259,8 @@ class CourierActionCreate(BaseModel):
             raise ValueError("pin is only checked on a delivery")
         if self.payment_method is not None and self.action != "deliver":
             raise ValueError("payment_method is only kept on a delivery")
+        if self.adult_checked and self.action != "deliver":
+            raise ValueError("adult_checked is only kept on a delivery")
         return self
 
 
@@ -263,6 +281,7 @@ class ShipmentEventRead(BaseModel):
     has_photo: bool
     has_signature: bool
     payment_method: PaymentMethod | None = None
+    adult_checked: bool = False
 
 
 class SlotUpdate(BaseModel):
@@ -291,6 +310,8 @@ class RouteOptimizationCreate(BaseModel):
 
     courier_id: int | None = None
     start: PointUpdate | None = None
+    # The day whose stops to reorder; today in the courier's country when absent.
+    delivery_date: date | None = None
 
 
 class InstructionsUpdate(BaseModel):
@@ -307,6 +328,8 @@ class RescheduleCreate(BaseModel):
     window_start: time
     window_end: time
     notes: Text500 | None = None
+    # The day of the visit; today when absent.
+    delivery_date: date | None = None
 
     @model_validator(mode="after")
     def _window_in_order(self) -> Self:
@@ -359,6 +382,11 @@ class ShipmentRead(BaseModel):
     longitude: float | None = None
     kind: ShipmentKind = ShipmentKind.DELIVERY
     return_of_id: uuid.UUID | None = None
+    delivery_date: date | None = None
+    urgent: bool = False
+    requires_photo: bool = False
+    requires_signature: bool = False
+    requires_adult: bool = False
     # When the courier scanned it into the vehicle; null until loaded.
     loaded_at: datetime | None = None
     # The shipment's conversation, so a list can show which ones have news.

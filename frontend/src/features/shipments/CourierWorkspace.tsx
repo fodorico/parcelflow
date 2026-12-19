@@ -95,10 +95,13 @@ function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Cha
             busy={busy}
             pinRequired={shipment.pin_required ?? false}
             cashOnDelivery={shipment.cod_minor != null}
+            photoRequired={shipment.requires_photo ?? false}
+            signatureRequired={shipment.requires_signature ?? false}
+            adultRequired={shipment.requires_adult ?? false}
             onCancel={() => {
               setMode(null)
             }}
-            onDeliver={(receivedBy, photo, pin, payment) => {
+            onDeliver={(receivedBy, photo, pin, payment, adultChecked) => {
               change.mutate(async () => {
                 const eventId = crypto.randomUUID()
                 await act(id, {
@@ -107,6 +110,7 @@ function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Cha
                   received_by: receivedBy,
                   ...(pin ? { pin } : {}),
                   ...(payment ? { payment_method: payment } : {}),
+                  ...(adultChecked ? { adult_checked: true } : {}),
                 })
                 if (photo) {
                   await uploadProof(id, eventId, 'photo', photo, {
@@ -196,17 +200,24 @@ function DeliverForm({
   busy,
   pinRequired,
   cashOnDelivery,
+  photoRequired,
+  signatureRequired,
+  adultRequired,
   onDeliver,
   onCancel,
 }: {
   busy: boolean
   pinRequired: boolean
   cashOnDelivery: boolean
+  photoRequired: boolean
+  signatureRequired: boolean
+  adultRequired: boolean
   onDeliver: (
     receivedBy: string,
     photo: File | null,
     pin: string | null,
     payment: PaymentMethod | null,
+    adultChecked: boolean,
   ) => void
   onCancel: () => void
 }) {
@@ -219,10 +230,15 @@ function DeliverForm({
   const [pin, setPin] = useState('')
   const paymentId = useId()
   const [payment, setPayment] = useState<PaymentMethod | ''>('')
+  const [adult, setAdult] = useState(false)
   const ready =
     name.trim() !== '' &&
     (!pinRequired || /^[0-9]{4}$/.test(pin)) &&
-    (!cashOnDelivery || payment !== '')
+    (!cashOnDelivery || payment !== '') &&
+    (!photoRequired || photo !== null) &&
+    (!adultRequired || adult) &&
+    // The web takes no signature: a delivery that needs one is closed from the app.
+    !signatureRequired
   return (
     <form
       className="flex w-full flex-wrap items-end gap-2"
@@ -234,6 +250,7 @@ function DeliverForm({
             photo,
             pinRequired ? pin : null,
             cashOnDelivery && payment !== '' ? payment : null,
+            adultRequired && adult,
           )
         }
       }}
@@ -295,7 +312,7 @@ function DeliverForm({
       ) : null}
       <div className="flex flex-col gap-1">
         <label htmlFor={photoId} className="text-sm font-medium">
-          {t('shipments.courier.photo')}
+          {t(photoRequired ? 'shipments.courier.photoRequired' : 'shipments.courier.photo')}
         </label>
         <input
           id={photoId}
@@ -308,6 +325,24 @@ function DeliverForm({
           }}
         />
       </div>
+      {adultRequired ? (
+        <label className="flex cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="checkbox checkbox-sm"
+            checked={adult}
+            onChange={(event) => {
+              setAdult(event.target.checked)
+            }}
+          />
+          {t('shipments.courier.adultChecked')}
+        </label>
+      ) : null}
+      {signatureRequired ? (
+        <p className="w-full text-sm text-base-content/80">
+          {t('shipments.courier.signatureInApp')}
+        </p>
+      ) : null}
       <button type="submit" className="btn btn-success btn-sm" disabled={busy || !ready}>
         {t('shipments.courier.confirmDelivery')}
       </button>

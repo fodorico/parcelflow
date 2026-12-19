@@ -33,4 +33,6 @@ export const ErrorReadDetail = {
   not_on_route: 'not_on_route',
   tracking_not_found: 'tracking_not_found',
   already_returning: 'already_returning',
+  date_out_of_range: 'date_out_of_range',
+  adult_check_required: 'adult_check_required',
 } as const
