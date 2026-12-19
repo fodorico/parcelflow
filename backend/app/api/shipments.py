@@ -16,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.auth import AdminUser, CurrentUser, DbSession, require_roles
 from app.countries import COUNTRIES
-from app.models import Role, Shipment, ShipmentEvent, ShipmentStatus, User
+from app.models import Role, Shipment, ShipmentEvent, ShipmentMessage, ShipmentStatus, User
 from app.proofs import MAX_PROOF_BYTES, ProofFiles, ProofKind, media_type, proof_key
 from app.schemas import (
     AssignmentCreate,
@@ -74,11 +74,26 @@ async def _read(db: DbSession, shipments: Sequence[Shipment]) -> list[ShipmentRe
         )
         for event in await db.scalars(query):
             events[event.shipment_id].append(ShipmentEventRead.model_validate(event))
+    talk: dict[uuid.UUID, tuple[int, datetime]] = {}
+    if ids:
+        counts = (
+            select(
+                ShipmentMessage.shipment_id,
+                func.count(),
+                func.max(ShipmentMessage.created_at),
+            )
+            .where(ShipmentMessage.shipment_id.in_(ids))
+            .group_by(ShipmentMessage.shipment_id)
+        )
+        for shipment_id, count, last in await db.execute(counts):
+            talk[shipment_id] = (count, last)
     return [
         ShipmentRead.model_validate(
             {
                 **{c.key: getattr(s, c.key) for c in Shipment.__table__.columns},
                 "history": events[s.id],
+                "message_count": talk.get(s.id, (0, None))[0],
+                "last_message_at": talk.get(s.id, (0, None))[1],
             }
         )
         for s in shipments

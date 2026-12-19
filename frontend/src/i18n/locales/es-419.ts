@@ -172,6 +172,29 @@ export const es419: Translation = {
     online: 'Servicio en línea',
     offline: 'Servicio no disponible',
   },
+  messages: {
+    title: 'Mensajes',
+    show_one: 'Mensajes ({{count}})',
+    show_other: 'Mensajes ({{count}})',
+    hide: 'Ocultar mensajes',
+    unread_one: '{{count}} nuevo',
+    unread_other: '{{count}} nuevos',
+    empty:
+      'Todavía no hay mensajes. Escribile al cliente, al repartidor o al depósito sobre este envío.',
+    you: 'Vos',
+    label: 'Mensaje',
+    placeholder: 'Escribí un mensaje…',
+    send: 'Enviar',
+    quick: 'Respuestas rápidas',
+    quickReplies: {
+      onMyWay: 'Voy en camino.',
+      atTheDoor: 'Estoy en la puerta.',
+      nobodyAnswers: 'Estoy en la dirección pero no atiende nadie.',
+      leaveWithDoorman: 'Podés dejarlo en portería.',
+      callOnArrival: 'Llamame cuando llegues, por favor.',
+      checking: 'Lo estamos revisando.',
+    },
+  },
   routeError: {
     title: 'Algo salió mal en esta pantalla',
     body: 'Recargá la página. Si vuelve a pasar, volvé al inicio.',
@@ -224,6 +247,7 @@ export const es419: Translation = {
     proof_not_found: 'Esa entrega no tiene esa foto o firma.',
     proof_too_large: 'El archivo es muy grande: hasta 5 MB.',
     proof_type: 'Solo se pueden adjuntar imágenes JPEG o PNG.',
+    message_id_taken: 'Ese mensaje ya se envió. Recargá la página para verlo.',
     invalidData: 'Algunos campos no son válidos. Revisalos y volvé a intentar.',
   },
 }

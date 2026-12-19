@@ -20,6 +20,8 @@ export interface ShipmentRead {
   district: string
   history: ShipmentEventRead[]
   id: string
+  last_message_at?: string | null
+  message_count?: number
   notes: string | null
   packages: number
   phone: string | null

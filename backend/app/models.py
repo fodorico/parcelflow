@@ -11,6 +11,7 @@ from sqlalchemy import (
     Enum,
     Float,
     ForeignKey,
+    Index,
     String,
     Time,
     UniqueConstraint,
@@ -197,3 +198,21 @@ class ShipmentEvent(Base):
     @property
     def has_signature(self) -> bool:
         return self.signature_type is not None
+
+
+class ShipmentMessage(Base):
+    """A message about one shipment, between its customer, its courier and the admins of its
+    country: whoever can see the shipment can read and write them. Messages are only added."""
+
+    __tablename__ = "shipment_messages"
+    __table_args__ = (Index("ix_shipment_messages_shipment_created", "shipment_id", "created_at"),)
+
+    # Chosen by the client, so a message sent again after a lost answer is saved once.
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    shipment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shipments.id", ondelete="CASCADE"))
+    author_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    author_role: Mapped[Role] = mapped_column(_enum(Role, 16))
+    # As it was when written, so the conversation reads the same if the account changes.
+    author_name: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(String(1000))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
