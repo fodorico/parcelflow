@@ -208,7 +208,11 @@ describe('shipments', () => {
 
   it('a customer reads the conversation and answers with a quick reply', async () => {
     localStorage.clear()
-    const one = shipment({ message_count: 1, last_message_at: '2026-11-09T12:00:00Z' })
+    const one = shipment({
+      message_count: 1,
+      messages_from_others: 1,
+      last_message_at: '2026-11-09T12:00:00Z',
+    })
     let messages = [
       {
         id: 'm1',
@@ -222,7 +226,8 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user()),
-      'GET /api/shipments': () => Response.json([one]),
+      // Your own message adds to the count but isn't news to you.
+      'GET /api/shipments': () => Response.json([{ ...one, message_count: messages.length }]),
       [`GET /api/shipments/${one.id}/messages`]: () => Response.json(messages),
       [`POST /api/shipments/${one.id}/messages`]: (init) => {
         const sent = JSON.parse(init?.body as string) as { id: string; body: string }
@@ -255,6 +260,7 @@ describe('shipments', () => {
       body: 'You can leave it with the doorman.',
     })
     await userEvent.click(screen.getByRole('button', { name: 'Hide messages' }))
-    expect(screen.queryByText('1 new')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Messages \(2\)/ })).toBeInTheDocument()
+    expect(screen.queryByText(/new$/)).not.toBeInTheDocument()
   })
 })

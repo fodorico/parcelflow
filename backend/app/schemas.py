@@ -246,6 +246,7 @@ class ShipmentRead(BaseModel):
     history: list[ShipmentEventRead]
     # The shipment's conversation, so a list can show which ones have news.
     message_count: int = 0
+    messages_from_others: int = 0
     last_message_at: datetime | None = None
 
 
