@@ -26,6 +26,15 @@ export const es419: Translation = {
     courier: 'Repartidor',
     admin: 'Administrador',
   },
+  track: {
+    title: 'Seguí tu envío',
+    link: 'Seguí un envío con su código',
+    code: 'Código de seguimiento',
+    submit: 'Buscar',
+    next: 'Es la próxima parada del repartidor.',
+    before_one: 'El repartidor tiene {{count}} entrega antes de esta.',
+    before_other: 'El repartidor tiene {{count}} entregas antes de esta.',
+  },
   home: {
     title: 'Envíos locales, seguidos desde el retiro hasta la puerta.',
     subtitle:
@@ -295,6 +304,8 @@ export const es419: Translation = {
     payment_required:
       'Este envío se cobra al entregar: elegí si pagó en efectivo o por transferencia.',
     not_on_route: 'Ese envío ya no está en tu camioneta.',
+    tracking_not_found:
+      'No encontramos un envío con ese código. Revisá que esté completo, por ejemplo PF-ABCD2345.',
     cannot_reschedule:
       'Este envío ya no se puede reprogramar: lo rechazaron o ya hubo 3 visitas. Escribile al depósito por los mensajes.',
     invalidData: 'Algunos campos no son válidos. Revisalos y volvé a intentar.',
