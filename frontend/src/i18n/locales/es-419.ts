@@ -198,6 +198,12 @@ export const es419: Translation = {
       fleet: 'Flota',
       noCouriers: 'Todavía no hay repartidores activos en tu país.',
       load: '{{load}} de {{capacity}} bultos a bordo',
+      optimize: 'Optimizar ruta',
+      optimizing: 'Optimizando…',
+      optimized: 'Ruta reordenada: {{before}} → {{after}} en línea recta',
+      unlocated_one: '{{count}} parada sin ubicación en el mapa quedó al final, por su horario',
+      unlocated_other:
+        '{{count}} paradas sin ubicación en el mapa quedaron al final, por su horario',
       collected: 'Cobró {{cash}} en efectivo y {{transfer}} por transferencia',
       loadNoLimit_one: '{{count}} bulto a bordo',
       loadNoLimit_other: '{{count}} bultos a bordo',

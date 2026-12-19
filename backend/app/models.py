@@ -131,6 +131,7 @@ class Shipment(Base):
         CheckConstraint("window_end >= window_start", name="window_in_order"),
         CheckConstraint("rating IS NULL OR rating BETWEEN 1 AND 5", name="rating_in_range"),
         CheckConstraint("cod_minor IS NULL OR cod_minor > 0", name="cod_positive"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="point_complete"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
@@ -164,6 +165,9 @@ class Shipment(Base):
     cod_minor: Mapped[int | None] = mapped_column(BigInteger)
     # Where the courier put the package in the vehicle ("Atrás, estante 2"), to find it fast.
     vehicle_slot: Mapped[str | None] = mapped_column(String(40))
+    # Where the address is on the map, once a client geocoded it; the route optimizer uses it.
+    latitude: Mapped[float | None] = mapped_column(Float)
+    longitude: Mapped[float | None] = mapped_column(Float)
 
 
 class ShipmentEvent(Base):

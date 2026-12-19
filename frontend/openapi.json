@@ -406,6 +406,29 @@
         "title": "PaymentMethod",
         "type": "string"
       },
+      "PointUpdate": {
+        "description": "Where the shipment's address is on the map, as a client geocoded it.",
+        "properties": {
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "PointUpdate",
+        "type": "object"
+      },
       "RatingCreate": {
         "description": "The customer rates a delivered shipment; rating it again replaces the earlier rating.",
         "properties": {
@@ -477,6 +500,66 @@
         ],
         "title": "Role",
         "type": "string"
+      },
+      "RouteOptimizationCreate": {
+        "description": "Reorder the stops of a route that haven't started. A courier optimizes their own route\nand leaves `courier_id` out; an admin names the courier. `start` is where the courier is\nnow; without it the route may begin at whichever stop suits best.",
+        "properties": {
+          "courier_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Courier Id"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointUpdate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RouteOptimizationCreate",
+        "type": "object"
+      },
+      "RouteOptimizationRead": {
+        "description": "The route in its new stop order, and how far it is in a straight line before and after,\ncounting only the located stops that hadn't started.",
+        "properties": {
+          "meters_after": {
+            "title": "Meters After",
+            "type": "integer"
+          },
+          "meters_before": {
+            "title": "Meters Before",
+            "type": "integer"
+          },
+          "shipments": {
+            "items": {
+              "$ref": "#/components/schemas/ShipmentRead"
+            },
+            "title": "Shipments",
+            "type": "array"
+          },
+          "unlocated": {
+            "title": "Unlocated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shipments",
+          "meters_before",
+          "meters_after",
+          "unlocated"
+        ],
+        "title": "RouteOptimizationRead",
+        "type": "object"
       },
       "ShipmentCreate": {
         "description": "A customer sends a package. It stays in the customer's country, priced in its currency.",
@@ -794,6 +877,28 @@
               }
             ],
             "title": "Last Message At"
+          },
+          "latitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latitude"
+          },
+          "longitude": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Longitude"
           },
           "message_count": {
             "default": 0,
@@ -1718,6 +1823,93 @@
         "summary": "Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/routes/optimize": {
+      "post": {
+        "description": "Reorder a route so it's short and keeps each stop's window. Stops already started, failed\nor delivered keep their order and come first; then the ones not started, located ones in the\noptimized order and the rest by window. A courier optimizes their own route; an admin, the\nroute of a courier of their country. Customers can't.",
+        "operationId": "optimize_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteOptimizationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteOptimizationRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Optimize Route",
+        "tags": [
+          "routes"
         ]
       }
     },
@@ -2772,6 +2964,105 @@
         "summary": "Send Message",
         "tags": [
           "messages"
+        ]
+      }
+    },
+    "/api/shipments/{shipment_id}/point": {
+      "put": {
+        "description": "Where the address is on the map, as the customer, the courier or an admin geocoded it.\nNot after delivery, when the route no longer needs it.",
+        "operationId": "update_point",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shipment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Point",
+        "tags": [
+          "shipments"
         ]
       }
     },

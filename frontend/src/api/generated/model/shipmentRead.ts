@@ -23,6 +23,8 @@ export interface ShipmentRead {
   history: ShipmentEventRead[]
   id: string
   last_message_at?: string | null
+  latitude?: number | null
+  longitude?: number | null
   message_count?: number
   messages_from_others?: number
   notes: string | null
