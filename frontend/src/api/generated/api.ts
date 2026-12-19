@@ -33,6 +33,7 @@ import type {
   LoginCreate,
   MessageCreate,
   MessageRead,
+  RatingCreate,
   ShipmentCreate,
   ShipmentRead,
   SignupCreate,
@@ -2102,6 +2103,112 @@ export const useSendMessage = <TError = ErrorRead | HTTPValidationError, TContex
   TContext
 > => {
   return useMutation(getSendMessageMutationOptions(options), queryClient)
+}
+
+export const getRateShipmentUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/rating`
+}
+
+/**
+ * The customer rates their delivered shipment, 1 to 5 stars; rating again replaces it.
+ * @summary Rate Shipment
+ */
+export const rateShipment = async (
+  shipmentId: string,
+  ratingCreate: RatingCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getRateShipmentUrl(shipmentId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(ratingCreate),
+  })
+}
+
+export const getRateShipmentMutationKey = () => ['rateShipment'] as const
+
+export const getRateShipmentMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rateShipment>>,
+    TError,
+    RateShipmentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rateShipment>>,
+  TError,
+  RateShipmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRateShipmentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rateShipment>>,
+    RateShipmentMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return rateShipment(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RateShipmentMutationResult = NonNullable<Awaited<ReturnType<typeof rateShipment>>>
+export type RateShipmentMutationBody = RatingCreate
+export type RateShipmentMutationError = ErrorRead | HTTPValidationError
+export type RateShipmentMutationVariables = { shipmentId: string; data: RatingCreate }
+
+/**
+ * @summary Rate Shipment
+ */
+export const useRateShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof rateShipment>>,
+      TError,
+      RateShipmentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof rateShipment>>,
+  TError,
+  RateShipmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getRateShipmentMutationOptions(options), queryClient)
 }
 
 export const getReceiveShipmentUrl = (shipmentId: string) => {

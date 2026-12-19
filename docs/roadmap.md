@@ -56,6 +56,9 @@ Split into small PRs:
 - [x] Messages about a shipment (`feat/shipment-messages`): its customer, its courier and the
   admins of its country talk in one conversation per shipment, in the web and the Android app;
   quick replies, and a count of new messages on each shipment.
+- [x] Delivery PIN and rating (`feat/pin-and-rating`): each new shipment gets four digits its
+  customer passes on and the courier asks for to deliver (`wrong_pin` otherwise); the courier
+  never sees them. The customer rates a delivered shipment 1 to 5 with an optional comment.
 - Pickup address and pickup window (today a shipment only has where it goes).
 - Instant quote from admin-defined rates.
 

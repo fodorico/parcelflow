@@ -19,6 +19,7 @@ export interface CourierActionCreate {
   at?: string | null
   id: string
   location?: Location | null
+  pin?: string | null
   reason?: FailureReason | null
   received_by?: string | null
 }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createShipment } from '../../api/generated/api'
+import { CustomerExtras } from './CustomerExtras'
 import { ErrorAlert } from './ErrorAlert'
 import { NewShipmentForm } from './NewShipmentForm'
 import { ShipmentCard } from './ShipmentCard'
@@ -50,7 +51,11 @@ export function CustomerWorkspace() {
         <p className="text-base-content/80">{t('shipments.customer.empty')}</p>
       ) : null}
       {shipments.data?.map((shipment) => (
-        <ShipmentCard key={shipment.id} shipment={shipment} />
+        <ShipmentCard
+          key={shipment.id}
+          shipment={shipment}
+          actions={<CustomerExtras shipment={shipment} change={change} />}
+        />
       ))}
     </section>
   )

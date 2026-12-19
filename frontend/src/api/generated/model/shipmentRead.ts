@@ -17,6 +17,7 @@ export interface ShipmentRead {
   created_at: string
   currency: CurrencyCode
   customer_id: number
+  delivery_pin?: string | null
   district: string
   history: ShipmentEventRead[]
   id: string
@@ -26,7 +27,10 @@ export interface ShipmentRead {
   notes: string | null
   packages: number
   phone: string | null
+  pin_required?: boolean
   price_minor: number | null
+  rating?: number | null
+  rating_comment?: string | null
   recipient: string
   status: ShipmentStatus
   stop: number | null

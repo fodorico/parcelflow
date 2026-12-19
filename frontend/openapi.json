@@ -64,6 +64,18 @@
               }
             ]
           },
+          "pin": {
+            "anyOf": [
+              {
+                "pattern": "^[0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin"
+          },
           "reason": {
             "anyOf": [
               {
@@ -163,7 +175,9 @@
               "proof_not_found",
               "proof_too_large",
               "proof_type",
-              "message_id_taken"
+              "message_id_taken",
+              "wrong_pin",
+              "not_delivered"
             ],
             "title": "Detail",
             "type": "string"
@@ -347,6 +361,35 @@
           "created_at"
         ],
         "title": "MessageRead",
+        "type": "object"
+      },
+      "RatingCreate": {
+        "description": "The customer rates a delivered shipment; rating it again replaces the earlier rating.",
+        "properties": {
+          "comment": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "stars": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Stars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stars"
+        ],
+        "title": "RatingCreate",
         "type": "object"
       },
       "Role": {
@@ -602,6 +645,17 @@
             "title": "Customer Id",
             "type": "integer"
           },
+          "delivery_pin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Pin"
+          },
           "district": {
             "title": "District",
             "type": "string"
@@ -666,6 +720,11 @@
             ],
             "title": "Phone"
           },
+          "pin_required": {
+            "default": false,
+            "title": "Pin Required",
+            "type": "boolean"
+          },
           "price_minor": {
             "anyOf": [
               {
@@ -676,6 +735,28 @@
               }
             ],
             "title": "Price Minor"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "rating_comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Comment"
           },
           "recipient": {
             "title": "Recipient",
@@ -2357,6 +2438,105 @@
         "summary": "Send Message",
         "tags": [
           "messages"
+        ]
+      }
+    },
+    "/api/shipments/{shipment_id}/rating": {
+      "post": {
+        "description": "The customer rates their delivered shipment, 1 to 5 stars; rating again replaces it.",
+        "operationId": "rate_shipment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shipment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Rate Shipment",
+        "tags": [
+          "shipments"
         ]
       }
     },

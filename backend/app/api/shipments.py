@@ -22,6 +22,7 @@ from app.schemas import (
     AssignmentCreate,
     CourierActionCreate,
     ErrorRead,
+    RatingCreate,
     ShipmentCreate,
     ShipmentEventRead,
     ShipmentRead,
@@ -53,6 +54,10 @@ _TRACKING_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 def _tracking_code() -> str:
     return "PF-" + "".join(secrets.choice(_TRACKING_ALPHABET) for _ in range(8))
+
+
+def _pin_matches(given: str | None, pin: str) -> bool:
+    return given is not None and secrets.compare_digest(given, pin)
 
 
 def _visible_to(query: Select[Shipment], user: User) -> Select[Shipment]:
@@ -90,10 +95,17 @@ async def _read(db: DbSession, user: User, shipments: Sequence[Shipment]) -> lis
         )
         for shipment_id, count, others, last in await db.execute(counts):
             talk[shipment_id] = (count, others, last)
+
+    def pin_for(s: Shipment) -> str | None:
+        # The courier asks for it, so it's never shown to them.
+        return s.delivery_pin if user.role == Role.ADMIN or s.customer_id == user.id else None
+
     return [
         ShipmentRead.model_validate(
             {
                 **{c.key: getattr(s, c.key) for c in Shipment.__table__.columns},
+                "delivery_pin": pin_for(s),
+                "pin_required": s.delivery_pin is not None,
                 "history": events[s.id],
                 "message_count": talk.get(s.id, (0, 0, None))[0],
                 "messages_from_others": talk.get(s.id, (0, 0, None))[1],
@@ -205,6 +217,7 @@ async def create_shipment(
             country_code=user.country_code,
             currency=COUNTRIES[user.country_code].currency,
             status=ShipmentStatus.CREATED,
+            delivery_pin=f"{secrets.randbelow(10_000):04d}",
             **fields,
         )
         db.add(shipment)
@@ -305,6 +318,9 @@ async def record_courier_action(
         return (await _read(db, user, [shipment]))[0]
     allowed, new_status = COURIER_ACTIONS[body.action]
     _require(shipment, *allowed)
+    pin = shipment.delivery_pin
+    if body.action == "deliver" and pin is not None and not _pin_matches(body.pin, pin):
+        raise HTTPException(status.HTTP_409_CONFLICT, "wrong_pin")
     location = body.location
     # A phone that was offline sends when the courier did it: kept between the previous event and
     # now, so a wrong clock can't put the history out of order or in the future.
@@ -458,3 +474,17 @@ async def get_proof(
         media_type=kind_type,
         headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"},
     )
+
+
+@router.post("/{shipment_id}/rating", responses=NOT_FOUND | CONFLICT)
+async def rate_shipment(
+    shipment_id: uuid.UUID, body: RatingCreate, user: CustomerUser, db: DbSession
+) -> ShipmentRead:
+    """The customer rates their delivered shipment, 1 to 5 stars; rating again replaces it."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    if shipment.status != ShipmentStatus.DELIVERED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "not_delivered")
+    shipment.rating = body.stars
+    shipment.rating_comment = body.comment
+    await _commit(db)
+    return (await _read(db, user, [shipment]))[0]

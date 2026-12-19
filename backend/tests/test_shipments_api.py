@@ -38,18 +38,23 @@ class World:
         self.client = client
         self.users = users
         self.h = headers
+        # Each shipment's delivery PIN, as its customer sees it, so deliveries can give it.
+        self.pins: dict[str, str] = {}
 
     async def order(self, **changes: Any) -> dict[str, Any]:
         response = await self.client.post(
             "/api/shipments", json=ORDER | changes, headers=self.h["customer"]
         )
         assert response.status_code == 201, response.text
+        self.pins[response.json()["id"]] = response.json()["delivery_pin"]
         return dict(response.json())
 
     async def admin(self, path: str, json: Any = None) -> Any:
         return await self.client.post(f"/api/shipments/{path}", json=json, headers=self.h["admin"])
 
     async def act(self, shipment_id: str, action: str, **fields: Any) -> Any:
+        if action == "deliver" and "received_by" in fields and shipment_id in self.pins:
+            fields = {"pin": self.pins[shipment_id]} | fields
         body = {"id": str(uuid.uuid4()), "action": action} | fields
         return await self.client.post(
             f"/api/shipments/{shipment_id}/events", json=body, headers=self.h["courier"]
@@ -403,3 +408,66 @@ async def test_the_admin_cant_overload_a_courier(
     assert fits.status_code == 200
     assert too_many.status_code == 409
     assert too_many.json()["detail"] == "courier_full"
+
+
+async def test_the_courier_needs_the_recipients_pin(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    pin = w.pins[shipment["id"]]
+    assert len(pin) == 4 and pin.isdigit()
+    # The customer and the admin see it; the courier, who asks for it, doesn't.
+    seen_by = {
+        who: (await client.get(f"/api/shipments/{shipment['id']}", headers=w.h[who])).json()
+        for who in ("customer", "admin", "courier")
+    }
+    assert seen_by["customer"]["delivery_pin"] == pin
+    assert seen_by["admin"]["delivery_pin"] == pin
+    assert seen_by["courier"]["delivery_pin"] is None
+    assert all(read["pin_required"] for read in seen_by.values())
+
+    assert (await w.act(shipment["id"], "start")).status_code == 200
+    wrong = "0000" if pin != "0000" else "1111"
+    for given in ({"pin": wrong}, {"pin": None}):
+        refused = await w.act(shipment["id"], "deliver", received_by="Lucía", **given)
+        assert refused.status_code == 409
+        assert refused.json()["detail"] == "wrong_pin"
+    assert (
+        await w.act(shipment["id"], "deliver", received_by="Lucía", pin="12a4")
+    ).status_code == 422
+    assert (await w.act(shipment["id"], "start", pin=pin)).status_code == 422
+
+    delivered = await w.act(shipment["id"], "deliver", received_by="Lucía", pin=pin)
+    assert delivered.status_code == 200
+    assert delivered.json()["status"] == "delivered"
+
+
+async def test_the_customer_rates_a_delivered_shipment(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    url = f"/api/shipments/{shipment['id']}/rating"
+    early = await client.post(url, json={"stars": 5}, headers=w.h["customer"])
+    assert early.status_code == 409
+    assert early.json()["detail"] == "not_delivered"
+
+    await w.act(shipment["id"], "start")
+    await w.act(shipment["id"], "deliver", received_by="Lucía")
+    rated = await client.post(
+        url, json={"stars": 4, "comment": " Llegó bien "}, headers=w.h["customer"]
+    )
+    assert rated.status_code == 200
+    assert (rated.json()["rating"], rated.json()["rating_comment"]) == (4, "Llegó bien")
+    again = await client.post(url, json={"stars": 5}, headers=w.h["customer"])
+    assert (again.json()["rating"], again.json()["rating_comment"]) == (5, None)
+
+    admin = await client.get(f"/api/shipments/{shipment['id']}", headers=w.h["admin"])
+    assert admin.json()["rating"] == 5
+    for stars in (0, 6):
+        bad = await client.post(url, json={"stars": stars}, headers=w.h["customer"])
+        assert bad.status_code == 422
+    for who in ("other_customer", "courier", "admin"):
+        refused = await client.post(url, json={"stars": 1}, headers=w.h[who])
+        assert refused.status_code in (403, 404), who

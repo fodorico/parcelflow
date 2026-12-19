@@ -126,6 +126,18 @@ export const es419: Translation = {
     customer: {
       title: 'Tus envíos',
       empty: 'Todavía no mandaste nada.',
+      pin: 'PIN de entrega:',
+      pinHint: 'pasáselo a quien recibe el paquete; el repartidor se lo pide.',
+    },
+    rating: {
+      question: '¿Cómo fue la entrega?',
+      stars_one: '{{count}} estrella',
+      stars_other: '{{count}} estrellas',
+      comment: 'Comentario (opcional)',
+      save: 'Guardar calificación',
+      change: 'Cambiar calificación',
+      given_one: 'Calificado con {{count}} estrella de 5',
+      given_other: 'Calificado con {{count}} estrellas de 5',
     },
     courier: {
       title: 'Ruta de hoy',
@@ -139,6 +151,7 @@ export const es419: Translation = {
       retry: 'Reintentar',
       undo: 'Deshacer',
       receivedBy: 'Lo recibió',
+      pin: 'PIN de quien recibe',
       photo: 'Foto (opcional)',
       confirmDelivery: 'Confirmar entrega',
       reason: 'Motivo',
@@ -248,6 +261,8 @@ export const es419: Translation = {
     proof_too_large: 'El archivo es muy grande: hasta 5 MB.',
     proof_type: 'Solo se pueden adjuntar imágenes JPEG o PNG.',
     message_id_taken: 'Ese mensaje ya se envió. Recargá la página para verlo.',
+    wrong_pin: 'Ese PIN no coincide. Pedile a quien recibe los 4 dígitos que le pasó quien envía.',
+    not_delivered: 'Podés calificar un envío una vez que se entregó.',
     invalidData: 'Algunos campos no son válidos. Revisalos y volvé a intentar.',
   },
 }

@@ -68,13 +68,19 @@ function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Cha
         return (
           <DeliverForm
             busy={busy}
+            pinRequired={shipment.pin_required ?? false}
             onCancel={() => {
               setMode(null)
             }}
-            onDeliver={(receivedBy, photo) => {
+            onDeliver={(receivedBy, photo, pin) => {
               change.mutate(async () => {
                 const eventId = crypto.randomUUID()
-                await act(id, { id: eventId, action: 'deliver', received_by: receivedBy })
+                await act(id, {
+                  id: eventId,
+                  action: 'deliver',
+                  received_by: receivedBy,
+                  ...(pin ? { pin } : {}),
+                })
                 if (photo) {
                   await uploadProof(id, eventId, 'photo', photo, {
                     headers: { 'Content-Type': photo.type || 'application/octet-stream' },
@@ -157,24 +163,29 @@ function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Cha
 
 function DeliverForm({
   busy,
+  pinRequired,
   onDeliver,
   onCancel,
 }: {
   busy: boolean
-  onDeliver: (receivedBy: string, photo: File | null) => void
+  pinRequired: boolean
+  onDeliver: (receivedBy: string, photo: File | null, pin: string | null) => void
   onCancel: () => void
 }) {
   const { t } = useTranslation()
   const nameId = useId()
   const photoId = useId()
+  const pinId = useId()
   const [name, setName] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
+  const [pin, setPin] = useState('')
+  const ready = name.trim() !== '' && (!pinRequired || /^[0-9]{4}$/.test(pin))
   return (
     <form
       className="flex w-full flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault()
-        if (name.trim()) onDeliver(name.trim(), photo)
+        if (ready) onDeliver(name.trim(), photo, pinRequired ? pin : null)
       }}
     >
       <div className="flex flex-col gap-1">
@@ -192,6 +203,26 @@ function DeliverForm({
           }}
         />
       </div>
+      {pinRequired ? (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={pinId} className="text-sm font-medium">
+            {t('shipments.courier.pin')}
+          </label>
+          <input
+            id={pinId}
+            className="input input-sm w-24"
+            required
+            inputMode="numeric"
+            autoComplete="off"
+            pattern="[0-9]{4}"
+            maxLength={4}
+            value={pin}
+            onChange={(event) => {
+              setPin(event.target.value.replace(/[^0-9]/g, ''))
+            }}
+          />
+        </div>
+      ) : null}
       <div className="flex flex-col gap-1">
         <label htmlFor={photoId} className="text-sm font-medium">
           {t('shipments.courier.photo')}
@@ -207,7 +238,7 @@ function DeliverForm({
           }}
         />
       </div>
-      <button type="submit" className="btn btn-success btn-sm" disabled={busy || !name.trim()}>
+      <button type="submit" className="btn btn-success btn-sm" disabled={busy || !ready}>
         {t('shipments.courier.confirmDelivery')}
       </button>
       <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>
