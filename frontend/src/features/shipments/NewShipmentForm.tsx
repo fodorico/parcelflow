@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { z } from 'zod'
 import type { ShipmentCreate } from '../../api/generated/model'
@@ -27,6 +27,7 @@ const schema = z
       .refine((n) => n >= 1, m('packages')),
     notes: z.string().trim().max(500, m('tooLong')),
     cod: z.string().refine((v) => v.trim() === '' || toMinor(v) !== null, m('amount')),
+    pickup: z.boolean(),
   })
   .refine((v) => v.windowStart < v.windowEnd, { path: ['windowEnd'], ...m('windowOrder') })
 
@@ -45,6 +46,7 @@ export function NewShipmentForm({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
@@ -56,8 +58,10 @@ export function NewShipmentForm({
       packages: '1',
       notes: '',
       cod: '',
+      pickup: false,
     },
   })
+  const pickup = useWatch({ control, name: 'pickup' })
   return (
     <form
       className="card border border-base-300 bg-base-100"
@@ -75,7 +79,9 @@ export function NewShipmentForm({
             window_end: v.windowEnd,
             packages: v.packages,
             notes: v.notes || null,
-            cod_minor: toMinor(v.cod),
+            // A pickup collects nothing from anyone.
+            cod_minor: v.pickup ? null : toMinor(v.cod),
+            kind: v.pickup ? 'pickup' : 'delivery',
           })
         })(event)
       }}
@@ -138,12 +144,18 @@ export function NewShipmentForm({
             {...register('notes')}
           />
         </div>
-        <FormField
-          label={t('shipments.fields.cod')}
-          inputMode="decimal"
-          error={errors.cod?.message}
-          {...register('cod')}
-        />
+        <label className="flex cursor-pointer items-center gap-2 sm:col-span-2">
+          <input type="checkbox" className="checkbox checkbox-sm" {...register('pickup')} />
+          <span className="text-sm">{t('shipments.fields.pickup')}</span>
+        </label>
+        {pickup ? null : (
+          <FormField
+            label={t('shipments.fields.cod')}
+            inputMode="decimal"
+            error={errors.cod?.message}
+            {...register('cod')}
+          />
+        )}
         <div className="flex gap-2 sm:col-span-2">
           <button type="submit" className="btn btn-primary" disabled={pending}>
             {t('shipments.new.submit')}

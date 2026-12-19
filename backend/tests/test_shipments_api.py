@@ -691,3 +691,54 @@ async def test_the_courier_scans_packages_into_the_vehicle(
     assert back.json()["loaded_at"] is None
     refused = await client.put(load, json={"loaded": True}, headers=w.h["courier"])
     assert refused.status_code == 404
+
+
+async def test_a_pickup_goes_on_a_route_straight_from_the_order(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    pickup = await w.order(kind="pickup", recipient="Mi local")
+    assert pickup["kind"] == "pickup"
+    assert pickup["delivery_pin"] is None
+    response = await w.admin(f"{pickup['id']}/assign", {"courier_id": w.users["courier"].id})
+    assert response.status_code == 200, response.text
+    assert (await w.act(pickup["id"], "start")).status_code == 200
+    assert (await w.act(pickup["id"], "fail", reason="nobody_home")).status_code == 200
+    # Taken off the route, it waits as ordered: it never reached the warehouse.
+    back = await w.admin(f"{pickup['id']}/return")
+    assert back.json()["status"] == "created"
+    response = await client.post(
+        "/api/shipments", json=ORDER | {"kind": "pickup", "cod_minor": 100}, headers=w.h["customer"]
+    )
+    assert response.status_code == 422
+
+
+async def test_the_customer_asks_to_collect_a_delivered_package_back(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    assert (await w.act(shipment["id"], "start")).status_code == 200
+    delivered = await w.act(shipment["id"], "deliver", received_by="Lucía")
+    assert delivered.status_code == 200, delivered.text
+    hours = {"window_start": "14:00:00", "window_end": "18:00:00", "notes": "Llamar antes"}
+    path = f"/api/shipments/{shipment['id']}/return-request"
+
+    response = await client.post(path, json=hours, headers=w.h["customer"])
+    assert response.status_code == 201, response.text
+    pickup = response.json()
+    assert (pickup["kind"], pickup["return_of_id"], pickup["status"]) == (
+        "pickup",
+        shipment["id"],
+        "created",
+    )
+    assert (pickup["address"], pickup["window_start"]) == (shipment["address"], "14:00:00")
+    again = await client.post(path, json=hours, headers=w.h["customer"])
+    assert (again.status_code, again.json()["detail"]) == (409, "already_returning")
+    other = await client.post(path, json=hours, headers=w.h["other_customer"])
+    assert other.status_code == 404
+    not_yet = await w.on_route()
+    early = await client.post(
+        f"/api/shipments/{not_yet['id']}/return-request", json=hours, headers=w.h["customer"]
+    )
+    assert early.status_code == 409

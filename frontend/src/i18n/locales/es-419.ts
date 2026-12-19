@@ -90,6 +90,17 @@ export const es419: Translation = {
     comingSoon: 'Tu espacio de trabajo está en camino: acá van a aparecer las próximas funciones.',
   },
   shipments: {
+    kind: {
+      pickup: 'Retiro',
+      return: 'Devolución',
+    },
+    returns: {
+      open: 'Pedir devolución',
+      title: 'Retirarlo de vuelta del destinatario',
+      hint: 'Un repartidor va a la misma dirección a buscar el paquete y lo trae de vuelta.',
+      submit: 'Pedir la devolución',
+      requested: 'Devolución pedida: aparece en tu lista como retiro.',
+    },
     status: {
       created: 'Creado',
       in_warehouse: 'En el depósito',
@@ -134,6 +145,7 @@ export const es419: Translation = {
       windowEnd: 'Entregar hasta',
       notes: 'Notas (opcional)',
       cod: 'Cobrar al entregar (opcional)',
+      pickup: 'Retiro: un repartidor busca el paquete en esta dirección y lo trae',
     },
     new: {
       open: 'Nuevo envío',
@@ -184,6 +196,7 @@ export const es419: Translation = {
       stop: 'Parada {{stop}}',
       start: 'Salir a entregar',
       deliver: 'Entregado',
+      collect: 'Retirado',
       fail: 'No entregado',
       retry: 'Reintentar',
       undo: 'Deshacer',
@@ -313,6 +326,7 @@ export const es419: Translation = {
     payment_required:
       'Este envío se cobra al entregar: elegí si pagó en efectivo o por transferencia.',
     not_on_route: 'Ese envío ya no está en tu camioneta.',
+    already_returning: 'Ya se pidió la devolución de este envío.',
     tracking_not_found:
       'No encontramos un envío con ese código. Revisá que esté completo, por ejemplo PF-ABCD2345.',
     cannot_reschedule:

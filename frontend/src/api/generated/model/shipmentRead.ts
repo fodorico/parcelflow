@@ -7,6 +7,7 @@
 import type { CountryCode } from './countryCode'
 import type { CurrencyCode } from './currencyCode'
 import type { ShipmentEventRead } from './shipmentEventRead'
+import type { ShipmentKind } from './shipmentKind'
 import type { ShipmentStatus } from './shipmentStatus'
 
 export interface ShipmentRead {
@@ -22,6 +23,7 @@ export interface ShipmentRead {
   district: string
   history: ShipmentEventRead[]
   id: string
+  kind?: ShipmentKind
   last_message_at?: string | null
   latitude?: number | null
   loaded_at?: string | null
@@ -36,6 +38,7 @@ export interface ShipmentRead {
   rating?: number | null
   rating_comment?: string | null
   recipient: string
+  return_of_id?: string | null
   status: ShipmentStatus
   stop: number | null
   tracking_code: string

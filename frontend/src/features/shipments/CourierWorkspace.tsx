@@ -140,7 +140,11 @@ function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Cha
               setMode('deliver')
             }}
           >
-            {t('shipments.courier.deliver')}
+            {t(
+              shipment.kind === 'pickup'
+                ? 'shipments.courier.collect'
+                : 'shipments.courier.deliver',
+            )}
           </button>
           <button
             type="button"

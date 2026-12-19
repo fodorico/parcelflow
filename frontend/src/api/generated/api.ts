@@ -38,6 +38,7 @@ import type {
   PointUpdate,
   RatingCreate,
   RescheduleCreate,
+  ReturnCreate,
   RouteOptimizationCreate,
   RouteOptimizationRead,
   ShipmentCreate,
@@ -2928,6 +2929,113 @@ export const useReturnShipment = <TError = ErrorRead | HTTPValidationError, TCon
   TContext
 > => {
   return useMutation(getReturnShipmentMutationOptions(options), queryClient)
+}
+
+export const getRequestReturnUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/return-request`
+}
+
+/**
+ * The customer asks for a delivered package to be collected back from the recipient: a new
+ * pickup at the same address, linked to the delivery. One return per delivery.
+ * @summary Request Return
+ */
+export const requestReturn = async (
+  shipmentId: string,
+  returnCreate: ReturnCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getRequestReturnUrl(shipmentId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(returnCreate),
+  })
+}
+
+export const getRequestReturnMutationKey = () => ['requestReturn'] as const
+
+export const getRequestReturnMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestReturn>>,
+    TError,
+    RequestReturnMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestReturn>>,
+  TError,
+  RequestReturnMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRequestReturnMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestReturn>>,
+    RequestReturnMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return requestReturn(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RequestReturnMutationResult = NonNullable<Awaited<ReturnType<typeof requestReturn>>>
+export type RequestReturnMutationBody = ReturnCreate
+export type RequestReturnMutationError = ErrorRead | HTTPValidationError
+export type RequestReturnMutationVariables = { shipmentId: string; data: ReturnCreate }
+
+/**
+ * @summary Request Return
+ */
+export const useRequestReturn = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof requestReturn>>,
+      TError,
+      RequestReturnMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof requestReturn>>,
+  TError,
+  RequestReturnMutationVariables,
+  TContext
+> => {
+  return useMutation(getRequestReturnMutationOptions(options), queryClient)
 }
 
 export const getUpdateVehicleSlotUrl = (shipmentId: string) => {

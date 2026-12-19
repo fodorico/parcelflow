@@ -45,6 +45,7 @@ async def track(tracking_code: str, db: DbSession) -> TrackingRead:
     return TrackingRead(
         tracking_code=shipment.tracking_code,
         status=shipment.status,
+        kind=shipment.kind,
         district=shipment.district,
         city=shipment.city,
         window_start=shipment.window_start,

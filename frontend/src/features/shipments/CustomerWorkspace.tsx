@@ -54,7 +54,13 @@ export function CustomerWorkspace() {
         <ShipmentCard
           key={shipment.id}
           shipment={shipment}
-          actions={<CustomerExtras shipment={shipment} change={change} />}
+          actions={
+            <CustomerExtras
+              shipment={shipment}
+              change={change}
+              returning={shipments.data.some((s) => s.return_of_id === shipment.id)}
+            />
+          }
         />
       ))}
     </section>

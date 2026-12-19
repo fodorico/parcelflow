@@ -4,6 +4,7 @@
  * ParcelFlow API
  * OpenAPI spec version: 0.1.0
  */
+import type { ShipmentKind } from './shipmentKind'
 import type { ShipmentStatus } from './shipmentStatus'
 import type { TrackingEventRead } from './trackingEventRead'
 
@@ -16,6 +17,7 @@ export interface TrackingRead {
   city: string
   district: string
   history: TrackingEventRead[]
+  kind?: ShipmentKind
   packages: number
   status: ShipmentStatus
   stops_before?: number | null

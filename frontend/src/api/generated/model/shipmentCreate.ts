@@ -4,6 +4,7 @@
  * ParcelFlow API
  * OpenAPI spec version: 0.1.0
  */
+import type { ShipmentKind } from './shipmentKind'
 
 /**
  * A customer sends a package. It stays in the customer's country, priced in its currency.
@@ -26,6 +27,7 @@ export interface ShipmentCreate {
    */
   district: string
   id?: string | null
+  kind?: ShipmentKind
   notes?: string | null
   /**
    * @minimum 1
