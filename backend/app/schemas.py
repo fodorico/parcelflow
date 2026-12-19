@@ -59,6 +59,7 @@ ErrorCode = Literal[
     "shift_not_found",
     "shift_closed",
     "odometer_back",
+    "no_retention",
 ]
 
 
@@ -416,6 +417,8 @@ class ShipmentRead(BaseModel):
     last_message_at: datetime | None = None
     # On a route and not closed: how many of the courier's open stops come first that day.
     stops_before: int | None = None
+    # When the recipient's details were erased after the delivery; null while they're kept.
+    personal_data_erased_at: datetime | None = None
 
 
 class RouteOptimizationRead(BaseModel):
@@ -537,3 +540,20 @@ class ShiftRead(BaseModel):
     currency: CurrencyCode
     cost_minor: int | None
     cost_per_delivery_minor: int | None
+
+
+class PrivacyUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    retention_days: int | None = Field(ge=1, le=3650)
+
+
+class PrivacyRead(BaseModel):
+    """How long recipients' details are kept after a delivery, and how many could go now."""
+
+    retention_days: int | None
+    erasable_now: int
+
+
+class ErasureRead(BaseModel):
+    erased: int

@@ -18,6 +18,7 @@ import type {
 import { ErrorAlert } from './ErrorAlert'
 import { ShipmentCard } from './ShipmentCard'
 import { Zones } from './Zones'
+import { Privacy } from './Privacy'
 import { CourierCosts, CourierShifts } from './Shifts'
 import { useShipmentChange, useShipments } from './useShipments'
 
@@ -133,6 +134,7 @@ export function AdminWorkspace({ admin }: { admin: UserRead }) {
           ))}
         </div>
       </section>
+      <Privacy />
     </div>
   )
 }

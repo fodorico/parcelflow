@@ -34,13 +34,24 @@ export function CourierWorkspace() {
           {t('shipments.courier.title')}
         </h2>
         <p className="text-base-content/80">{t('shipments.courier.left', { count: left })}</p>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm mt-2 print:hidden"
+          onClick={() => {
+            window.print()
+          }}
+        >
+          {t('shipments.courier.print')}
+        </button>
         {toLoad.length > 0 ? (
           <p className="text-base-content/80">
             {t('shipments.courier.loaded', { loaded, total: toLoad.length })}
           </p>
         ) : null}
       </div>
-      <CourierShift />
+      <div className="print:hidden">
+        <CourierShift />
+      </div>
       <ErrorAlert error={change.error ?? shipments.error} />
       {shipments.data?.length === 0 ? (
         <p className="text-base-content/80">{t('shipments.courier.empty')}</p>

@@ -42,4 +42,5 @@ export const ErrorReadDetail = {
   shift_not_found: 'shift_not_found',
   shift_closed: 'shift_closed',
   odometer_back: 'odometer_back',
+  no_retention: 'no_retention',
 } as const

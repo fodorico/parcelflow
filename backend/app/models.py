@@ -186,6 +186,8 @@ class Shipment(Base):
     # How the customer rated the delivery, 1 to 5, with an optional comment; None until rated.
     rating: Mapped[int | None]
     rating_comment: Mapped[str | None] = mapped_column(String(500))
+    # When the recipient's details were erased, some days after the delivery; null until then.
+    personal_data_erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # What the courier collects on delivery, in minor units of `currency`; null when nothing.
     cod_minor: Mapped[int | None] = mapped_column(BigInteger)
     # Where the courier put the package in the vehicle ("Atrás, estante 2"), to find it fast.
@@ -360,3 +362,18 @@ class Shift(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     start_km: Mapped[int | None]
     end_km: Mapped[int | None]
+
+
+class PrivacySettings(Base):
+    """How long a country keeps the recipients' details after a delivery: past it, names,
+    addresses, phones, instructions, proofs and messages are erased. Null keeps them."""
+
+    __tablename__ = "privacy_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "retention_days IS NULL OR retention_days BETWEEN 1 AND 3650", name="retention_range"
+        ),
+    )
+
+    country_code: Mapped[CountryCode] = mapped_column(_enum(CountryCode, 2), primary_key=True)
+    retention_days: Mapped[int | None]

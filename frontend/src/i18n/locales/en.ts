@@ -197,6 +197,7 @@ export const en = {
       given_other: 'Rated {{count}} stars out of 5',
     },
     courier: {
+      print: 'Print route sheet',
       loaded: '{{loaded}} of {{total}} packages loaded in the vehicle',
       load: 'Mark as loaded',
       unload: 'Take it out of the vehicle',
@@ -288,6 +289,16 @@ export const en = {
     perHour: 'Cost per hour for {{name}}',
     perKm: 'Cost per km for {{name}}',
     saveCosts: 'Save costs',
+  },
+  privacy: {
+    title: 'Personal data',
+    hint: 'That many days after delivery, the recipient’s name, address, phone and instructions, who received it, photos, signatures and messages are erased. The code, district, dates and amounts stay.',
+    days: 'Days kept',
+    save: 'Save',
+    eraseNow_one: 'Erase now ({{count}} shipment)',
+    eraseNow_other: 'Erase now ({{count}} shipments)',
+    erased_one: 'Erased the details of {{count}} shipment.',
+    erased_other: 'Erased the details of {{count}} shipments.',
   },
   apiStatus: {
     checking: 'Checking the service…',
@@ -382,6 +393,7 @@ export const en = {
     shift_not_found: 'That shift doesn’t exist or isn’t yours. Reload the page.',
     shift_closed: 'That shift already ended.',
     odometer_back: 'The odometer can’t read less than at the start. Check the number.',
+    no_retention: 'First choose how many days the details are kept.',
     already_returning: 'A return of this shipment was already requested.',
     date_out_of_range: 'Pick a day from today up to 60 days ahead.',
     adult_check_required: 'Confirm that you checked the recipient is of age.',
