@@ -14,6 +14,8 @@ import type { Vehicle } from './vehicle'
  */
 export interface UserCreate {
   capacity?: number | null
+  cost_per_hour_minor?: number | null
+  cost_per_km_minor?: number | null
   country_code: CountryCode
   email: string
   /**

@@ -20,6 +20,7 @@ from sqlalchemy import (
     Uuid,
     false,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -56,6 +57,12 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("capacity IS NULL OR capacity >= 1", name="capacity_positive"),
+        CheckConstraint(
+            "cost_per_hour_minor IS NULL OR cost_per_hour_minor >= 0", name="cost_per_hour_positive"
+        ),
+        CheckConstraint(
+            "cost_per_km_minor IS NULL OR cost_per_km_minor >= 0", name="cost_per_km_positive"
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -73,6 +80,10 @@ class User(Base):
     vehicle: Mapped[Vehicle | None] = mapped_column(_enum(Vehicle, 16))
     plate: Mapped[str | None] = mapped_column(String(16))
     capacity: Mapped[int | None]
+    # Couriers only: what an hour of work and a kilometer driven cost, in the country's minor
+    # currency units, to work out the cost of each delivery; null when not set.
+    cost_per_hour_minor: Mapped[int | None]
+    cost_per_km_minor: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -319,3 +330,33 @@ class ZoneDistrict(Base):
     key: Mapped[str] = mapped_column(String(120))
     # As the admin typed it.
     name: Mapped[str] = mapped_column(String(120))
+
+
+class Shift(Base):
+    """A courier's working day, from when they start to when they end it, with the vehicle's
+    odometer at both ends when they note it."""
+
+    __tablename__ = "shifts"
+    __table_args__ = (
+        CheckConstraint(
+            "end_km IS NULL OR start_km IS NULL OR end_km >= start_km", name="km_forward"
+        ),
+        CheckConstraint("ended_at IS NULL OR ended_at >= started_at", name="ends_after_start"),
+        # One shift open at a time per courier.
+        Index(
+            "uq_shifts_one_open_per_courier",
+            "courier_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        Index("ix_shifts_courier_started", "courier_id", "started_at"),
+    )
+
+    # Chosen by the client, so a start sent again after a lost answer is saved once.
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    courier_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    country_code: Mapped[CountryCode] = mapped_column(_enum(CountryCode, 2))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    start_km: Mapped[int | None]
+    end_km: Mapped[int | None]

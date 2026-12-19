@@ -55,6 +55,10 @@ ErrorCode = Literal[
     "zone_not_found",
     "zone_name_taken",
     "district_taken",
+    "shift_open",
+    "shift_not_found",
+    "shift_closed",
+    "odometer_back",
 ]
 
 
@@ -113,10 +117,13 @@ class UserCreate(SignupCreate):
     vehicle: Vehicle | None = None
     plate: Text16 | None = None
     capacity: int | None = Field(default=None, ge=1, le=10_000)
+    cost_per_hour_minor: int | None = Field(default=None, ge=0, le=100_000_000)
+    cost_per_km_minor: int | None = Field(default=None, ge=0, le=100_000_000)
 
     @model_validator(mode="after")
     def _vehicle_only_for_couriers(self) -> Self:
-        if self.role != Role.COURIER and (self.vehicle or self.plate or self.capacity):
+        costs = self.cost_per_hour_minor is not None or self.cost_per_km_minor is not None
+        if self.role != Role.COURIER and (self.vehicle or self.plate or self.capacity or costs):
             raise ValueError("only couriers have a vehicle")
         return self
 
@@ -135,7 +142,18 @@ class UserRead(BaseModel):
     vehicle: Vehicle | None
     plate: str | None
     capacity: int | None
+    cost_per_hour_minor: int | None = None
+    cost_per_km_minor: int | None = None
     created_at: datetime
+
+
+class CourierCostsUpdate(BaseModel):
+    """What an hour of a courier's work and a kilometer driven cost, in minor units; null clears."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cost_per_hour_minor: int | None = Field(ge=0, le=100_000_000)
+    cost_per_km_minor: int | None = Field(ge=0, le=100_000_000)
 
 
 class DemoAccountRead(BaseModel):
@@ -481,3 +499,41 @@ class ZoneAssignmentRead(BaseModel):
     unmatched: int
     # The zone's courier had no room left.
     full: int
+
+
+Odometer = Annotated[int, Field(ge=0, le=9_999_999)]
+
+
+class ShiftStart(BaseModel):
+    """A courier starts their day; the odometer is optional."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: uuid.UUID
+    odometer_km: Odometer | None = None
+
+
+class ShiftEnd(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    odometer_km: Odometer | None = None
+
+
+class ShiftRead(BaseModel):
+    """A courier's working day and what it came to. `km` needs both odometer readings; the costs
+    need the courier's rates, and per delivery at least one delivery."""
+
+    id: uuid.UUID
+    courier_id: int
+    courier_name: str
+    started_at: datetime
+    ended_at: datetime | None
+    start_km: int | None
+    end_km: int | None
+    minutes: int
+    km: int | None
+    delivered: int
+    failed: int
+    currency: CurrencyCode
+    cost_minor: int | None
+    cost_per_delivery_minor: int | None

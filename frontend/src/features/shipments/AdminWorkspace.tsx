@@ -6,6 +6,7 @@ import {
   optimizeRoute,
   receiveShipment,
   returnShipment,
+  useListShifts,
   useListUsers,
 } from '../../api/generated/api'
 import type {
@@ -17,6 +18,7 @@ import type {
 import { ErrorAlert } from './ErrorAlert'
 import { ShipmentCard } from './ShipmentCard'
 import { Zones } from './Zones'
+import { CourierCosts, CourierShifts } from './Shifts'
 import { useShipmentChange, useShipments } from './useShipments'
 
 type Change = ReturnType<typeof useShipmentChange>
@@ -46,6 +48,7 @@ export function AdminWorkspace({ admin }: { admin: UserRead }) {
   const couriers = (users.data ?? []).filter(
     (u) => u.is_active && u.country_code === admin.country_code,
   )
+  const shifts = useListShifts(undefined, { query: { refetchInterval: 60_000 } })
   const [tab, setTab] = useState<Tab>('toReceive')
   const all = shipments.data ?? []
   const shown = all.filter((s) => (TABS[tab] as readonly ShipmentStatus[]).includes(s.status))
@@ -72,6 +75,10 @@ export function AdminWorkspace({ admin }: { admin: UserRead }) {
                 </p>
                 <LoadedCount shipments={all.filter((s) => s.courier_id === courier.id)} />
                 <Collected shipments={all.filter((s) => s.courier_id === courier.id)} />
+                <CourierShifts
+                  shifts={(shifts.data ?? []).filter((s) => s.courier_id === courier.id)}
+                />
+                <CourierCosts courier={courier} />
                 <OptimizeRoute
                   courier={courier}
                   waiting={all.filter(

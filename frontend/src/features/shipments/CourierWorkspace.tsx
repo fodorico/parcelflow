@@ -9,6 +9,7 @@ import {
 import { FailureReason, type PaymentMethod, type ShipmentRead } from '../../api/generated/model'
 import { ErrorAlert } from './ErrorAlert'
 import { ShipmentCard } from './ShipmentCard'
+import { CourierShift } from './Shifts'
 import { useShipmentChange, useShipments } from './useShipments'
 
 type Change = ReturnType<typeof useShipmentChange>
@@ -39,6 +40,7 @@ export function CourierWorkspace() {
           </p>
         ) : null}
       </div>
+      <CourierShift />
       <ErrorAlert error={change.error ?? shipments.error} />
       {shipments.data?.length === 0 ? (
         <p className="text-base-content/80">{t('shipments.courier.empty')}</p>
