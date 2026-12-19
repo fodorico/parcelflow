@@ -393,6 +393,8 @@ class ShipmentRead(BaseModel):
     message_count: int = 0
     messages_from_others: int = 0
     last_message_at: datetime | None = None
+    # On a route and not closed: how many of the courier's open stops come first that day.
+    stops_before: int | None = None
 
 
 class RouteOptimizationRead(BaseModel):

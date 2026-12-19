@@ -45,6 +45,7 @@ export interface ShipmentRead {
   return_of_id?: string | null
   status: ShipmentStatus
   stop: number | null
+  stops_before?: number | null
   tracking_code: string
   urgent?: boolean
   vehicle_slot?: string | null

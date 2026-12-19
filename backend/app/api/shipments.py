@@ -83,6 +83,42 @@ def _visible_to(query: Select[Shipment], user: User) -> Select[Shipment]:
     return query.where(Shipment.country_code == user.country_code)
 
 
+ON_THE_WAY = (ShipmentStatus.ASSIGNED, ShipmentStatus.OUT_FOR_DELIVERY)
+
+
+async def stops_before(db: DbSession, shipments: Sequence[Shipment]) -> dict[uuid.UUID, int]:
+    """For each shipment on a route and not closed: how many of its courier's open stops come
+    first. Stops set for a later day than the shipment's don't count: they go out another day."""
+    waiting = [
+        s
+        for s in shipments
+        if s.courier_id is not None and s.stop is not None and s.status in ON_THE_WAY
+    ]
+    if not waiting:
+        return {}
+    couriers = {s.courier_id for s in waiting}
+    rows = (
+        await db.execute(
+            select(Shipment.id, Shipment.courier_id, Shipment.stop, Shipment.delivery_date).where(
+                Shipment.courier_id.in_(couriers), Shipment.status.in_(ON_THE_WAY)
+            )
+        )
+    ).all()
+    result: dict[uuid.UUID, int] = {}
+    for s in waiting:
+        assert s.stop is not None
+        result[s.id] = sum(
+            1
+            for id_, courier, stop, day in rows
+            if courier == s.courier_id
+            and id_ != s.id
+            and stop is not None
+            and stop < s.stop
+            and day <= s.delivery_date
+        )
+    return result
+
+
 async def _read(db: DbSession, user: User, shipments: Sequence[Shipment]) -> list[ShipmentRead]:
     """The shipments as [user] reads them; messages they didn't write count apart, for badges."""
     ids = [shipment.id for shipment in shipments]
@@ -111,6 +147,8 @@ async def _read(db: DbSession, user: User, shipments: Sequence[Shipment]) -> lis
         for shipment_id, count, others, last in await db.execute(counts):
             talk[shipment_id] = (count, others, last)
 
+    ahead = await stops_before(db, shipments)
+
     def pin_for(s: Shipment) -> str | None:
         # The courier asks for it, so it's never shown to them.
         return s.delivery_pin if user.role == Role.ADMIN or s.customer_id == user.id else None
@@ -125,6 +163,7 @@ async def _read(db: DbSession, user: User, shipments: Sequence[Shipment]) -> lis
                 "message_count": talk.get(s.id, (0, 0, None))[0],
                 "messages_from_others": talk.get(s.id, (0, 0, None))[1],
                 "last_message_at": talk.get(s.id, (0, 0, None))[2],
+                "stops_before": ahead.get(s.id),
             }
         )
         for s in shipments

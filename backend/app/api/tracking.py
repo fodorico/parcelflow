@@ -7,16 +7,16 @@ or proof. A code that doesn't exist answers 404 like any other.
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import select
 
+from app.api.shipments import stops_before
 from app.auth import DbSession
-from app.models import Shipment, ShipmentEvent, ShipmentStatus
+from app.models import Shipment, ShipmentEvent
 from app.schemas import ErrorRead, TrackingEventRead, TrackingRead
 
 router = APIRouter(prefix="/api/track", tags=["tracking"])
 
 NOT_FOUND: dict[int | str, dict[str, Any]] = {404: {"model": ErrorRead}}
-OPEN = (ShipmentStatus.ASSIGNED, ShipmentStatus.OUT_FOR_DELIVERY)
 
 
 @router.get("/{tracking_code}", responses=NOT_FOUND)
@@ -31,17 +31,7 @@ async def track(tracking_code: str, db: DbSession) -> TrackingRead:
         .where(ShipmentEvent.shipment_id == shipment.id)
         .order_by(ShipmentEvent.position)
     )
-    stops_before = None
-    if shipment.courier_id is not None and shipment.status in OPEN and shipment.stop is not None:
-        stops_before = await db.scalar(
-            select(func.count())
-            .select_from(Shipment)
-            .where(
-                Shipment.courier_id == shipment.courier_id,
-                Shipment.status.in_(OPEN),
-                Shipment.stop < shipment.stop,
-            )
-        )
+    ahead = (await stops_before(db, [shipment])).get(shipment.id)
     return TrackingRead(
         tracking_code=shipment.tracking_code,
         status=shipment.status,
@@ -51,6 +41,6 @@ async def track(tracking_code: str, db: DbSession) -> TrackingRead:
         window_start=shipment.window_start,
         window_end=shipment.window_end,
         packages=shipment.packages,
-        stops_before=stops_before,
+        stops_before=ahead,
         history=[TrackingEventRead(status=e.status, at=e.at, reason=e.reason) for e in events],
     )
