@@ -174,6 +174,9 @@ export const es419: Translation = {
       given_other: 'Calificado con {{count}} estrellas de 5',
     },
     courier: {
+      loaded: '{{loaded}} de {{total}} paquetes cargados en el vehículo',
+      load: 'Marcar cargado',
+      unload: 'Sacar del vehículo',
       title: 'Ruta de hoy',
       left_one: 'Queda {{count}} parada',
       left_other: 'Quedan {{count}} paradas',

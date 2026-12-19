@@ -171,6 +171,9 @@ export const en = {
       given_other: 'Rated {{count}} stars out of 5',
     },
     courier: {
+      loaded: '{{loaded}} of {{total}} packages loaded in the vehicle',
+      load: 'Mark as loaded',
+      unload: 'Take it out of the vehicle',
       title: "Today's route",
       left_one: '{{count}} stop left',
       left_other: '{{count}} stops left',

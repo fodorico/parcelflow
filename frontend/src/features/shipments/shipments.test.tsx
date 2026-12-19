@@ -351,6 +351,35 @@ describe('shipments', () => {
     expect(bodyOf(fetchMock, 'POST /api/routes/optimize')).toEqual({ courier_id: 7 })
   })
 
+  it('a courier marks a package loaded in the vehicle and sees how many are left', async () => {
+    const id = crypto.randomUUID()
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shipments': Response.json([
+        shipment({ id, status: 'assigned', stop: 1 }),
+        shipment({
+          id: crypto.randomUUID(),
+          status: 'assigned',
+          stop: 2,
+          loaded_at: '2026-12-19T08:00:00Z',
+        }),
+      ]),
+      [`PUT /api/shipments/${id}/load`]: Response.json(
+        shipment({ id, status: 'assigned', loaded_at: '2026-12-19T08:05:00Z' }),
+      ),
+    })
+    renderApp('/courier')
+
+    expect(await screen.findByText('1 of 2 packages loaded in the vehicle')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Take it out of the vehicle' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Mark as loaded' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `PUT /api/shipments/${id}/load`)).toEqual({ loaded: true })
+    })
+  })
+
   it('the history shows who received it and the proof', async () => {
     const delivered = shipment({
       status: 'delivered',

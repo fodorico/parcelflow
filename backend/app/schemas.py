@@ -251,6 +251,12 @@ class PointUpdate(BaseModel):
     longitude: float = Field(ge=-180, le=180)
 
 
+class LoadUpdate(BaseModel):
+    """The courier put the package in the vehicle (true) or took it out again (false)."""
+
+    loaded: bool
+
+
 class RouteOptimizationCreate(BaseModel):
     """Reorder the stops of a route that haven't started. A courier optimizes their own route
     and leaves `courier_id` out; an admin names the courier. `start` is where the courier is
@@ -324,6 +330,8 @@ class ShipmentRead(BaseModel):
     vehicle_slot: str | None = None
     latitude: float | None = None
     longitude: float | None = None
+    # When the courier scanned it into the vehicle; null until loaded.
+    loaded_at: datetime | None = None
     # The shipment's conversation, so a list can show which ones have news.
     message_count: int = 0
     messages_from_others: int = 0

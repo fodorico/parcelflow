@@ -31,6 +31,7 @@ import type {
   InstructionsUpdate,
   ListShipmentsParams,
   ListUsersParams,
+  LoadUpdate,
   LoginCreate,
   MessageCreate,
   MessageRead,
@@ -2096,6 +2097,113 @@ export const useUpdateInstructions = <TError = ErrorRead | HTTPValidationError, 
   TContext
 > => {
   return useMutation(getUpdateInstructionsMutationOptions(options), queryClient)
+}
+
+export const getUpdateLoadUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/load`
+}
+
+/**
+ * The courier scans a package of their route into the vehicle at the warehouse, before going
+ * out, or takes it out again. Loading twice keeps the first time.
+ * @summary Update Load
+ */
+export const updateLoad = async (
+  shipmentId: string,
+  loadUpdate: LoadUpdate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getUpdateLoadUrl(shipmentId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(loadUpdate),
+  })
+}
+
+export const getUpdateLoadMutationKey = () => ['updateLoad'] as const
+
+export const getUpdateLoadMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLoad>>,
+    TError,
+    UpdateLoadMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateLoad>>,
+  TError,
+  UpdateLoadMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateLoadMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateLoad>>,
+    UpdateLoadMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return updateLoad(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateLoadMutationResult = NonNullable<Awaited<ReturnType<typeof updateLoad>>>
+export type UpdateLoadMutationBody = LoadUpdate
+export type UpdateLoadMutationError = ErrorRead | HTTPValidationError
+export type UpdateLoadMutationVariables = { shipmentId: string; data: LoadUpdate }
+
+/**
+ * @summary Update Load
+ */
+export const useUpdateLoad = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateLoad>>,
+      TError,
+      UpdateLoadMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateLoad>>,
+  TError,
+  UpdateLoadMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateLoadMutationOptions(options), queryClient)
 }
 
 export const getListMessagesUrl = (shipmentId: string) => {

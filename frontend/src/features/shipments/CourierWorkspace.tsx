@@ -1,6 +1,11 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { recordCourierAction, undoCourierAction, uploadProof } from '../../api/generated/api'
+import {
+  recordCourierAction,
+  undoCourierAction,
+  updateLoad,
+  uploadProof,
+} from '../../api/generated/api'
 import { FailureReason, type PaymentMethod, type ShipmentRead } from '../../api/generated/model'
 import { ErrorAlert } from './ErrorAlert'
 import { ShipmentCard } from './ShipmentCard'
@@ -19,6 +24,8 @@ export function CourierWorkspace() {
   const change = useShipmentChange()
   const route = shipments.data ?? []
   const left = route.filter((s) => s.status !== 'delivered').length
+  const toLoad = route.filter((s) => s.status === 'assigned')
+  const loaded = toLoad.filter((s) => s.loaded_at).length
   return (
     <section className="flex flex-col gap-3" aria-labelledby="courier-route">
       <div>
@@ -26,6 +33,11 @@ export function CourierWorkspace() {
           {t('shipments.courier.title')}
         </h2>
         <p className="text-base-content/80">{t('shipments.courier.left', { count: left })}</p>
+        {toLoad.length > 0 ? (
+          <p className="text-base-content/80">
+            {t('shipments.courier.loaded', { loaded, total: toLoad.length })}
+          </p>
+        ) : null}
       </div>
       <ErrorAlert error={change.error ?? shipments.error} />
       {shipments.data?.length === 0 ? (
@@ -52,16 +64,29 @@ function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Cha
   switch (shipment.status) {
     case 'assigned':
       return (
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          disabled={busy}
-          onClick={() => {
-            change.mutate(() => act(id, { id: crypto.randomUUID(), action: 'start' }))
-          }}
-        >
-          {t('shipments.courier.start')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={busy}
+            onClick={() => {
+              change.mutate(() => act(id, { id: crypto.randomUUID(), action: 'start' }))
+            }}
+          >
+            {t('shipments.courier.start')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            aria-pressed={Boolean(shipment.loaded_at)}
+            disabled={busy}
+            onClick={() => {
+              change.mutate(() => updateLoad(id, { loaded: !shipment.loaded_at }))
+            }}
+          >
+            {shipment.loaded_at ? t('shipments.courier.unload') : t('shipments.courier.load')}
+          </button>
+        </div>
       )
     case 'out_for_delivery':
       if (mode === 'deliver') {
