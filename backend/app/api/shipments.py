@@ -210,6 +210,12 @@ async def _add_event(
         )
     )
     shipment.status = new_status
+    _changed(db, shipment)
+
+
+def _changed(db: DbSession, shipment: Shipment) -> None:
+    """Notes that the shipment's status changed, for its store's webhooks after the commit."""
+    db.info.setdefault("changed", []).append(shipment.id)
 
 
 async def _commit(db: DbSession) -> None:
@@ -217,7 +223,12 @@ async def _commit(db: DbSession) -> None:
         await db.commit()
     except IntegrityError:
         await db.rollback()
+        db.info.pop("changed", None)
         raise HTTPException(status.HTTP_409_CONFLICT, "concurrent_change") from None
+    changed = db.info.pop("changed", [])
+    webhooks = db.info.get("webhooks")
+    if changed and webhooks is not None:
+        webhooks.shipments_changed(changed)
 
 
 # How far ahead a delivery can be booked.
@@ -485,6 +496,7 @@ async def undo_courier_action(
     await db.execute(delete(ShipmentEvent).where(ShipmentEvent.id == event.id))
     previous = await _last_event(db, shipment.id)
     shipment.status = previous.status if previous else ShipmentStatus.CREATED
+    _changed(db, shipment)
     await _commit(db)
     for kind in kinds:
         await files.delete(proof_key(event.id, kind))

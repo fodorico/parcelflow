@@ -43,4 +43,7 @@ export const ErrorReadDetail = {
   shift_closed: 'shift_closed',
   odometer_back: 'odometer_back',
   no_retention: 'no_retention',
+  webhook_url: 'webhook_url',
+  too_many_webhooks: 'too_many_webhooks',
+  webhook_not_found: 'webhook_not_found',
 } as const
