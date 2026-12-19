@@ -52,6 +52,9 @@ ErrorCode = Literal[
     "already_returning",
     "date_out_of_range",
     "adult_check_required",
+    "zone_not_found",
+    "zone_name_taken",
+    "district_taken",
 ]
 
 
@@ -450,3 +453,31 @@ class MessageRead(BaseModel):
     author_name: str
     body: str
     created_at: datetime
+
+
+class ZoneCreate(BaseModel):
+    """A zone as the admin writes it: its name, its districts and, if any, its usual courier."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, _text(80)]
+    districts: Annotated[list[Text120], Field(min_length=1, max_length=100)]
+    courier_id: int | None = None
+
+
+class ZoneRead(BaseModel):
+    id: int
+    name: str
+    districts: list[str]
+    courier_id: int | None
+    courier_name: str | None
+
+
+class ZoneAssignmentRead(BaseModel):
+    """What assigning by zone did: the shipments now on a route, and why the rest stayed."""
+
+    assigned: list[ShipmentRead]
+    # In a district no zone has, or in a zone with no courier.
+    unmatched: int
+    # The zone's courier had no room left.
+    full: int

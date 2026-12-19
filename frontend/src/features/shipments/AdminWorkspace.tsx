@@ -16,6 +16,7 @@ import type {
 } from '../../api/generated/model'
 import { ErrorAlert } from './ErrorAlert'
 import { ShipmentCard } from './ShipmentCard'
+import { Zones } from './Zones'
 import { useShipmentChange, useShipments } from './useShipments'
 
 type Change = ReturnType<typeof useShipmentChange>
@@ -83,6 +84,7 @@ export function AdminWorkspace({ admin }: { admin: UserRead }) {
           </ul>
         )}
       </section>
+      <Zones couriers={couriers} />
       <section className="flex flex-col gap-3" aria-labelledby="admin-shipments">
         <h2 id="admin-shipments" className="text-xl font-semibold">
           {t('shipments.admin.title')}

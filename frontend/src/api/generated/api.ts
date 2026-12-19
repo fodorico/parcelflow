@@ -49,6 +49,9 @@ import type {
   TrackingRead,
   UserCreate,
   UserRead,
+  ZoneAssignmentRead,
+  ZoneCreate,
+  ZoneRead,
 } from './model'
 
 import { apiFetch } from '../http'
@@ -3507,4 +3510,455 @@ export const useCreateUser = <TError = ErrorRead | HTTPValidationError, TContext
   TContext
 > => {
   return useMutation(getCreateUserMutationOptions(options), queryClient)
+}
+
+export const getListZonesUrl = () => {
+  return `/api/zones`
+}
+
+/**
+ * The zones of the admin's country, by name.
+ * @summary List Zones
+ */
+export const listZones = async (options?: Parameters<typeof apiFetch>[1]): Promise<ZoneRead[]> => {
+  return apiFetch<ZoneRead[]>(getListZonesUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListZonesQueryKey = () => {
+  return [`/api/zones`] as const
+}
+
+export const getListZonesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listZones>>,
+  TError = ErrorRead,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>>
+  request?: SecondParameter<typeof apiFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListZonesQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listZones>>> = ({ signal }) =>
+    listZones({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listZones>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListZonesQueryResult = NonNullable<Awaited<ReturnType<typeof listZones>>>
+export type ListZonesQueryError = ErrorRead
+
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorRead>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listZones>>,
+          TError,
+          Awaited<ReturnType<typeof listZones>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorRead>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listZones>>,
+          TError,
+          Awaited<ReturnType<typeof listZones>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorRead>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Zones
+ */
+
+export function useListZones<TData = Awaited<ReturnType<typeof listZones>>, TError = ErrorRead>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listZones>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListZonesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateZoneUrl = () => {
+  return `/api/zones`
+}
+
+/**
+ * A new zone. Its districts can't be in another zone of the country.
+ * @summary Create Zone
+ */
+export const createZone = async (
+  zoneCreate: ZoneCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ZoneRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ZoneRead>(getCreateZoneUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(zoneCreate),
+  })
+}
+
+export const getCreateZoneMutationKey = () => ['createZone'] as const
+
+export const getCreateZoneMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createZone>>,
+    TError,
+    CreateZoneMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createZone>>,
+  TError,
+  CreateZoneMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateZoneMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createZone>>,
+    CreateZoneMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return createZone(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateZoneMutationResult = NonNullable<Awaited<ReturnType<typeof createZone>>>
+export type CreateZoneMutationBody = ZoneCreate
+export type CreateZoneMutationError = ErrorRead | HTTPValidationError
+export type CreateZoneMutationVariables = { data: ZoneCreate }
+
+/**
+ * @summary Create Zone
+ */
+export const useCreateZone = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createZone>>,
+      TError,
+      CreateZoneMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createZone>>,
+  TError,
+  CreateZoneMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateZoneMutationOptions(options), queryClient)
+}
+
+export const getAssignByZoneUrl = () => {
+  return `/api/zones/assign`
+}
+
+/**
+ * Puts on a route every shipment of the admin's country that is waiting for one and due
+ * today or earlier: deliveries in the warehouse and pickups just ordered. Each goes last on the
+ * route of its district's courier, oldest first, while its packages fit. The rest stay waiting.
+ * @summary Assign By Zone
+ */
+export const assignByZone = async (
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ZoneAssignmentRead> => {
+  return apiFetch<ZoneAssignmentRead>(getAssignByZoneUrl(), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getAssignByZoneMutationKey = () => ['assignByZone'] as const
+
+export const getAssignByZoneMutationOptions = <TError = ErrorRead, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof assignByZone>>, TError, void, TContext>
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<Awaited<ReturnType<typeof assignByZone>>, TError, void, TContext> => {
+  const mutationKey = getAssignByZoneMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof assignByZone>>, void> = () => {
+    return assignByZone(requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type AssignByZoneMutationResult = NonNullable<Awaited<ReturnType<typeof assignByZone>>>
+
+export type AssignByZoneMutationError = ErrorRead
+
+/**
+ * @summary Assign By Zone
+ */
+export const useAssignByZone = <TError = ErrorRead, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof assignByZone>>, TError, void, TContext>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof assignByZone>>, TError, void, TContext> => {
+  return useMutation(getAssignByZoneMutationOptions(options), queryClient)
+}
+
+export const getDeleteZoneUrl = (zoneId: number) => {
+  return `/api/zones/${zoneId}`
+}
+
+/**
+ * Removes the zone; the shipments already on routes stay where they are.
+ * @summary Delete Zone
+ */
+export const deleteZone = async (
+  zoneId: number,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+  return apiFetch<void>(getDeleteZoneUrl(zoneId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getDeleteZoneMutationKey = () => ['deleteZone'] as const
+
+export const getDeleteZoneMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteZone>>,
+    TError,
+    DeleteZoneMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteZone>>,
+  TError,
+  DeleteZoneMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteZoneMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteZone>>,
+    DeleteZoneMutationVariables
+  > = (props) => {
+    const { zoneId } = props ?? {}
+
+    return deleteZone(zoneId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteZoneMutationResult = NonNullable<Awaited<ReturnType<typeof deleteZone>>>
+
+export type DeleteZoneMutationError = ErrorRead | HTTPValidationError
+export type DeleteZoneMutationVariables = { zoneId: number }
+
+/**
+ * @summary Delete Zone
+ */
+export const useDeleteZone = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteZone>>,
+      TError,
+      DeleteZoneMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteZone>>,
+  TError,
+  DeleteZoneMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteZoneMutationOptions(options), queryClient)
+}
+
+export const getUpdateZoneUrl = (zoneId: number) => {
+  return `/api/zones/${zoneId}`
+}
+
+/**
+ * Replaces the zone's name, districts and courier.
+ * @summary Update Zone
+ */
+export const updateZone = async (
+  zoneId: number,
+  zoneCreate: ZoneCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ZoneRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ZoneRead>(getUpdateZoneUrl(zoneId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(zoneCreate),
+  })
+}
+
+export const getUpdateZoneMutationKey = () => ['updateZone'] as const
+
+export const getUpdateZoneMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateZone>>,
+    TError,
+    UpdateZoneMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateZone>>,
+  TError,
+  UpdateZoneMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateZoneMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateZone>>,
+    UpdateZoneMutationVariables
+  > = (props) => {
+    const { zoneId, data } = props ?? {}
+
+    return updateZone(zoneId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateZoneMutationResult = NonNullable<Awaited<ReturnType<typeof updateZone>>>
+export type UpdateZoneMutationBody = ZoneCreate
+export type UpdateZoneMutationError = ErrorRead | HTTPValidationError
+export type UpdateZoneMutationVariables = { zoneId: number; data: ZoneCreate }
+
+/**
+ * @summary Update Zone
+ */
+export const useUpdateZone = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateZone>>,
+      TError,
+      UpdateZoneMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateZone>>,
+  TError,
+  UpdateZoneMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateZoneMutationOptions(options), queryClient)
 }

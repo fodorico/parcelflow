@@ -35,4 +35,7 @@ export const ErrorReadDetail = {
   already_returning: 'already_returning',
   date_out_of_range: 'date_out_of_range',
   adult_check_required: 'adult_check_required',
+  zone_not_found: 'zone_not_found',
+  zone_name_taken: 'zone_name_taken',
+  district_taken: 'district_taken',
 } as const
