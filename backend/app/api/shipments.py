@@ -31,6 +31,7 @@ from app.schemas import (
     CourierActionCreate,
     ErrorRead,
     InstructionsUpdate,
+    PointUpdate,
     RatingCreate,
     RescheduleCreate,
     ShipmentCreate,
@@ -580,5 +581,20 @@ async def update_vehicle_slot(
     }:
         raise HTTPException(status.HTTP_409_CONFLICT, "not_on_route")
     shipment.vehicle_slot = body.vehicle_slot
+    await _commit(db)
+    return (await _read(db, user, [shipment]))[0]
+
+
+@router.put("/{shipment_id}/point", responses=NOT_FOUND | CONFLICT)
+async def update_point(
+    shipment_id: uuid.UUID, body: PointUpdate, user: CurrentUser, db: DbSession
+) -> ShipmentRead:
+    """Where the address is on the map, as the customer, the courier or an admin geocoded it.
+    Not after delivery, when the route no longer needs it."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    if shipment.status == ShipmentStatus.DELIVERED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "invalid_transition")
+    shipment.latitude = body.latitude
+    shipment.longitude = body.longitude
     await _commit(db)
     return (await _read(db, user, [shipment]))[0]

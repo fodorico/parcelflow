@@ -323,6 +323,34 @@ describe('shipments', () => {
     })
   })
 
+  it('an admin optimizes a courier route and sees how much shorter it is', async () => {
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/users': Response.json([user({ id: 7, role: 'courier', full_name: 'Bruno Díaz' })]),
+      'GET /api/shipments': Response.json([
+        shipment({ status: 'assigned', courier_id: 7, stop: 1 }),
+        shipment({ id: crypto.randomUUID(), status: 'assigned', courier_id: 7, stop: 2 }),
+      ]),
+      'POST /api/routes/optimize': Response.json({
+        shipments: [],
+        meters_before: 12_400,
+        meters_after: 8_300,
+        unlocated: 1,
+      }),
+    })
+    renderApp('/admin')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Optimize route' }))
+
+    expect(
+      await screen.findByText(
+        'Route reordered: 12 km → 8.3 km in a straight line 1 stop without a map point went last, by its window',
+      ),
+    ).toBeInTheDocument()
+    expect(bodyOf(fetchMock, 'POST /api/routes/optimize')).toEqual({ courier_id: 7 })
+  })
+
   it('the history shows who received it and the proof', async () => {
     const delivered = shipment({
       status: 'delivered',

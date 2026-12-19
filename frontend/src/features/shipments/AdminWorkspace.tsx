@@ -3,11 +3,17 @@ import { useTranslation } from 'react-i18next'
 import { money } from './format'
 import {
   assignShipment,
+  optimizeRoute,
   receiveShipment,
   returnShipment,
   useListUsers,
 } from '../../api/generated/api'
-import type { ShipmentRead, ShipmentStatus, UserRead } from '../../api/generated/model'
+import type {
+  RouteOptimizationRead,
+  ShipmentRead,
+  ShipmentStatus,
+  UserRead,
+} from '../../api/generated/model'
 import { ErrorAlert } from './ErrorAlert'
 import { ShipmentCard } from './ShipmentCard'
 import { useShipmentChange, useShipments } from './useShipments'
@@ -64,6 +70,13 @@ export function AdminWorkspace({ admin }: { admin: UserRead }) {
                     : t('shipments.admin.loadNoLimit', { count: load(courier, all) })}
                 </p>
                 <Collected shipments={all.filter((s) => s.courier_id === courier.id)} />
+                <OptimizeRoute
+                  courier={courier}
+                  waiting={all.filter(
+                    (s) => s.courier_id === courier.id && s.status === 'assigned',
+                  )}
+                  change={change}
+                />
               </li>
             ))}
           </ul>
@@ -229,5 +242,66 @@ function Collected({ shipments }: { shipments: ShipmentRead[] }) {
         </p>
       ))}
     </>
+  )
+}
+
+/** One kilometer figure, with a decimal under ten so short routes don't all read the same. */
+function km(meters: number, language: string): string {
+  return new Intl.NumberFormat(language, {
+    style: 'unit',
+    unit: 'kilometer',
+    maximumFractionDigits: meters < 10_000 ? 1 : 0,
+  }).format(meters / 1000)
+}
+
+/** Reorder the stops a courier hasn't started, so the route is short and keeps every window. */
+function OptimizeRoute({
+  courier,
+  waiting,
+  change,
+}: {
+  courier: UserRead
+  waiting: ShipmentRead[]
+  change: Change
+}) {
+  const { t, i18n } = useTranslation()
+  const [result, setResult] = useState<RouteOptimizationRead | null>(null)
+  const [busy, setBusy] = useState(false)
+  if (waiting.length < 2 && !result) return null
+  return (
+    <div className="mt-2 flex flex-col gap-1">
+      <button
+        type="button"
+        className="btn btn-outline btn-sm self-start"
+        disabled={busy || waiting.length < 2}
+        onClick={() => {
+          setBusy(true)
+          change
+            .mutateAsync(() => optimizeRoute({ courier_id: courier.id }))
+            .then((answer) => {
+              setResult(answer as RouteOptimizationRead)
+            })
+            .catch(() => {
+              // The error shows above the list, as for any other change.
+            })
+            .finally(() => {
+              setBusy(false)
+            })
+        }}
+      >
+        {busy ? t('shipments.admin.optimizing') : t('shipments.admin.optimize')}
+      </button>
+      {result ? (
+        <p className="text-sm" role="status">
+          {t('shipments.admin.optimized', {
+            before: km(result.meters_before, i18n.language),
+            after: km(result.meters_after, i18n.language),
+          })}
+          {result.unlocated > 0
+            ? ` ${t('shipments.admin.unlocated', { count: result.unlocated })}`
+            : ''}
+        </p>
+      ) : null}
+    </div>
   )
 }

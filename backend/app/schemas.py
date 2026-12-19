@@ -243,6 +243,22 @@ class SlotUpdate(BaseModel):
     vehicle_slot: Annotated[str, _text(40)] | None = None
 
 
+class PointUpdate(BaseModel):
+    """Where the shipment's address is on the map, as a client geocoded it."""
+
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+class RouteOptimizationCreate(BaseModel):
+    """Reorder the stops of a route that haven't started. A courier optimizes their own route
+    and leaves `courier_id` out; an admin names the courier. `start` is where the courier is
+    now; without it the route may begin at whichever stop suits best."""
+
+    courier_id: int | None = None
+    start: PointUpdate | None = None
+
+
 class InstructionsUpdate(BaseModel):
     """What the courier should know to deliver: the bell, a gate code, where to leave it. Null
     clears them."""
@@ -305,10 +321,23 @@ class ShipmentRead(BaseModel):
     # Cash on delivery, in minor units of `currency`; null when the recipient pays nothing.
     cod_minor: int | None = None
     vehicle_slot: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
     # The shipment's conversation, so a list can show which ones have news.
     message_count: int = 0
     messages_from_others: int = 0
     last_message_at: datetime | None = None
+
+
+class RouteOptimizationRead(BaseModel):
+    """The route in its new stop order, and how far it is in a straight line before and after,
+    counting only the located stops that hadn't started."""
+
+    shipments: list[ShipmentRead]
+    meters_before: int
+    meters_after: int
+    # Stops without a point on the map: they keep going after the others, by their window.
+    unlocated: int
 
 
 class MessageCreate(BaseModel):

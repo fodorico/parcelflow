@@ -34,8 +34,11 @@ import type {
   LoginCreate,
   MessageCreate,
   MessageRead,
+  PointUpdate,
   RatingCreate,
   RescheduleCreate,
+  RouteOptimizationCreate,
+  RouteOptimizationRead,
   ShipmentCreate,
   ShipmentRead,
   SignupCreate,
@@ -936,6 +939,114 @@ export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = u
   }
 
   return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getOptimizeRouteUrl = () => {
+  return `/api/routes/optimize`
+}
+
+/**
+ * Reorder a route so it's short and keeps each stop's window. Stops already started, failed
+ * or delivered keep their order and come first; then the ones not started, located ones in the
+ * optimized order and the rest by window. A courier optimizes their own route; an admin, the
+ * route of a courier of their country. Customers can't.
+ * @summary Optimize Route
+ */
+export const optimizeRoute = async (
+  routeOptimizationCreate: RouteOptimizationCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<RouteOptimizationRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<RouteOptimizationRead>(getOptimizeRouteUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(routeOptimizationCreate),
+  })
+}
+
+export const getOptimizeRouteMutationKey = () => ['optimizeRoute'] as const
+
+export const getOptimizeRouteMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof optimizeRoute>>,
+    TError,
+    OptimizeRouteMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof optimizeRoute>>,
+  TError,
+  OptimizeRouteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getOptimizeRouteMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof optimizeRoute>>,
+    OptimizeRouteMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return optimizeRoute(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type OptimizeRouteMutationResult = NonNullable<Awaited<ReturnType<typeof optimizeRoute>>>
+export type OptimizeRouteMutationBody = RouteOptimizationCreate
+export type OptimizeRouteMutationError = ErrorRead | HTTPValidationError
+export type OptimizeRouteMutationVariables = { data: RouteOptimizationCreate }
+
+/**
+ * @summary Optimize Route
+ */
+export const useOptimizeRoute = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof optimizeRoute>>,
+      TError,
+      OptimizeRouteMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof optimizeRoute>>,
+  TError,
+  OptimizeRouteMutationVariables,
+  TContext
+> => {
+  return useMutation(getOptimizeRouteMutationOptions(options), queryClient)
 }
 
 export const getListShipmentsUrl = (params?: ListShipmentsParams) => {
@@ -2216,6 +2327,113 @@ export const useSendMessage = <TError = ErrorRead | HTTPValidationError, TContex
   TContext
 > => {
   return useMutation(getSendMessageMutationOptions(options), queryClient)
+}
+
+export const getUpdatePointUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/point`
+}
+
+/**
+ * Where the address is on the map, as the customer, the courier or an admin geocoded it.
+ * Not after delivery, when the route no longer needs it.
+ * @summary Update Point
+ */
+export const updatePoint = async (
+  shipmentId: string,
+  pointUpdate: PointUpdate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getUpdatePointUrl(shipmentId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(pointUpdate),
+  })
+}
+
+export const getUpdatePointMutationKey = () => ['updatePoint'] as const
+
+export const getUpdatePointMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updatePoint>>,
+    TError,
+    UpdatePointMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updatePoint>>,
+  TError,
+  UpdatePointMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdatePointMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updatePoint>>,
+    UpdatePointMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return updatePoint(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdatePointMutationResult = NonNullable<Awaited<ReturnType<typeof updatePoint>>>
+export type UpdatePointMutationBody = PointUpdate
+export type UpdatePointMutationError = ErrorRead | HTTPValidationError
+export type UpdatePointMutationVariables = { shipmentId: string; data: PointUpdate }
+
+/**
+ * @summary Update Point
+ */
+export const useUpdatePoint = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updatePoint>>,
+      TError,
+      UpdatePointMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updatePoint>>,
+  TError,
+  UpdatePointMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdatePointMutationOptions(options), queryClient)
 }
 
 export const getRateShipmentUrl = (shipmentId: string) => {

@@ -640,3 +640,27 @@ async def test_the_courier_notes_where_the_package_is_in_the_vehicle(
 
     returned = await w.admin(f"{shipment['id']}/return")
     assert returned.json()["vehicle_slot"] is None
+
+
+async def test_whoever_sees_the_shipment_can_place_it_on_the_map(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    point = {"latitude": -34.6037, "longitude": -58.3816}
+    for role in ("customer", "courier", "admin"):
+        response = await client.put(
+            f"/api/shipments/{shipment['id']}/point", json=point, headers=w.h[role]
+        )
+        assert response.status_code == 200, response.text
+        assert (response.json()["latitude"], response.json()["longitude"]) == (-34.6037, -58.3816)
+    response = await client.put(
+        f"/api/shipments/{shipment['id']}/point", json=point, headers=w.h["other_customer"]
+    )
+    assert response.status_code == 404
+    response = await client.put(
+        f"/api/shipments/{shipment['id']}/point",
+        json={"latitude": 91, "longitude": 0},
+        headers=w.h["admin"],
+    )
+    assert response.status_code == 422
