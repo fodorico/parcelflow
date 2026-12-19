@@ -1,5 +1,7 @@
 """Public tracking by code: where it stands, and nothing personal."""
 
+from datetime import date, timedelta
+
 from httpx import AsyncClient
 
 from tests.test_shipments_api import CreateUser, world
@@ -44,3 +46,28 @@ async def test_an_unknown_code_is_not_found(client: AsyncClient) -> None:
     response = await client.get("/api/track/PF-NOPE2345")
     assert response.status_code == 404
     assert response.json()["detail"] == "tracking_not_found"
+
+
+async def test_the_customer_sees_how_many_stops_come_before_theirs(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    first = await w.on_route()
+    second = await w.on_route()
+    later = await w.on_route(delivery_date=(date.today() + timedelta(days=3)).isoformat())
+    mine = await w.on_route()
+    await w.act(first["id"], "start")
+
+    listed = await client.get("/api/shipments", headers=w.h["customer"])
+    ahead = {s["id"]: s["stops_before"] for s in listed.json()}
+    # The stop set for another day doesn't count before today's.
+    assert ahead[mine["id"]] == 2
+    assert ahead[first["id"]] == 0
+    assert ahead[later["id"]] == 2
+
+    await w.act(first["id"], "deliver", received_by="Lucía")
+    listed = await client.get("/api/shipments", headers=w.h["customer"])
+    ahead = {s["id"]: s["stops_before"] for s in listed.json()}
+    assert ahead[mine["id"]] == 1
+    assert ahead[first["id"]] is None
+    assert ahead[second["id"]] == 0

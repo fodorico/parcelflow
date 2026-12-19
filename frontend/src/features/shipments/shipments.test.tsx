@@ -481,6 +481,28 @@ describe('shipments', () => {
     })
   })
 
+  it('the customer sees how many stops come before theirs', async () => {
+    mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([
+        shipment({ status: 'assigned', stops_before: 2 }),
+        shipment({
+          id: crypto.randomUUID(),
+          status: 'assigned',
+          stops_before: 0,
+          recipient: 'Ana',
+        }),
+      ]),
+    })
+    renderApp('/app')
+
+    expect(
+      await screen.findByText('The courier has 2 deliveries before this one.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText("It's the courier's next stop.")).toBeInTheDocument()
+  })
+
   it('a courier confirms the recipient is of age when the delivery asks for it', async () => {
     const id = crypto.randomUUID()
     const fetchMock = mockFetch({

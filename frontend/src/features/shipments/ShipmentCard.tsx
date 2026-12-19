@@ -46,6 +46,13 @@ export function ShipmentCard({
               </p>
             ) : null}
             <Requirements shipment={shipment} />
+            {shipment.stops_before != null ? (
+              <p className="text-sm font-medium">
+                {shipment.stops_before === 0
+                  ? t('track.next')
+                  : t('track.before', { count: shipment.stops_before })}
+              </p>
+            ) : null}
             {shipment.notes ? <p className="text-sm">{shipment.notes}</p> : null}
             {shipment.cod_minor ? (
               <p className="text-sm font-medium">
