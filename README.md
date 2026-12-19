@@ -19,8 +19,9 @@ customers, couriers and administrators.
   cash-on-delivery was paid), failed visits with a photo, and a printable route sheet.
 - **Administrators:** receive, assign one by one or by district zones, optimize each courier's
   route, take shipments back to the warehouse; see each courier's load, shift, cash and cost per
-  delivery; set how many days recipients' details are kept after delivery and erase them
-  (also `python -m app.erase_personal_data` from a daily cron).
+  delivery; set how many days recipients' details are kept after delivery, and the server erases
+  them by itself every 6 hours (`ERASE_EVERY_MINUTES`; 0 turns it off for a cron with
+  `python -m app.erase_personal_data`).
 - English and Latin American Spanish UI; countries AR, US and ES with their currencies and time
   zones. The Android app [Reparto](https://github.com/fodorico/reparto) uses the same API.
 

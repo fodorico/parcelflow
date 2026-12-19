@@ -1,6 +1,8 @@
+import asyncio
 import logging
 from collections.abc import AsyncIterator
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager, suppress
+from datetime import timedelta
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -23,12 +25,19 @@ from app.api import (
 from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
 from app.demo import seed_demo_accounts
+from app.erase_personal_data import Eraser
 from app.proofs import LocalProofStorage
 from app.webhooks import HttpWebhookSender, WebhookDispatcher
 
 
 def _operation_id(route: APIRoute) -> str:
     return route.name
+
+
+async def _stop(task: asyncio.Task[None]) -> None:
+    task.cancel()
+    with suppress(asyncio.CancelledError):
+        await task
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -46,6 +55,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             stack.push_async_callback(app.state.webhooks.drain)
             if settings.demo_mode:
                 await seed_demo_accounts(app.state.session_factory)
+            app.state.eraser = None
+            if settings.erase_every_minutes:
+                app.state.eraser = Eraser(
+                    app.state.session_factory,
+                    app.state.proofs,
+                    timedelta(minutes=settings.erase_every_minutes),
+                )
+                eraser = asyncio.create_task(app.state.eraser.run_forever())
+                stack.push_async_callback(_stop, eraser)
             yield
 
     app = FastAPI(

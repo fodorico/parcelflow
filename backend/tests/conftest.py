@@ -56,6 +56,8 @@ def settings_for(database_url: str, **overrides: Any) -> Settings:
     # The test client talks plain http://test, so the session cookie can't be Secure. Proof files
     # go to a fresh temporary folder, never into the repository.
     overrides.setdefault("proof_dir", tempfile.mkdtemp(prefix="parcelflow-proofs-"))
+    # The server's own erasing loop only runs in the test that checks it.
+    overrides.setdefault("erase_every_minutes", 0)
     return Settings(_env_file=None, database_url=database_url, cookie_secure=False, **overrides)
 
 
