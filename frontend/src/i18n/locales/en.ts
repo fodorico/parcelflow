@@ -24,6 +24,15 @@ export const en = {
     courier: 'Courier',
     admin: 'Administrator',
   },
+  track: {
+    title: 'Track your shipment',
+    link: 'Track a shipment with its code',
+    code: 'Tracking code',
+    submit: 'Search',
+    next: "It's the courier's next stop.",
+    before_one: 'The courier has {{count}} delivery before this one.',
+    before_other: 'The courier has {{count}} deliveries before this one.',
+  },
   home: {
     title: 'Local deliveries, tracked from pickup to doorstep.',
     subtitle:
@@ -296,6 +305,8 @@ export const en = {
     payment_required:
       'This shipment is paid on delivery: pick whether they paid in cash or by transfer.',
     not_on_route: 'That shipment is no longer in your vehicle.',
+    tracking_not_found:
+      "There's no shipment with that code. Check that it's complete, like PF-ABCD2345.",
     cannot_reschedule:
       "This shipment can't be rescheduled anymore: it was refused or there were already 3 visits. Write to the warehouse in the messages.",
     invalidData: 'Some fields are not valid. Check them and try again.',

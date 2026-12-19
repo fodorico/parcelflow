@@ -7,6 +7,7 @@ import { DashboardPage } from './pages/DashboardPage'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { RouteErrorPage } from './pages/RouteErrorPage'
+import { TrackPage } from './pages/TrackPage'
 
 export const routes: RouteObject[] = [
   {
@@ -17,6 +18,8 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomePage /> },
       { path: 'login', element: <LoginPage /> },
       { path: 'signup', element: <SignupPage /> },
+      { path: 'track', element: <TrackPage /> },
+      { path: 'track/:code', element: <TrackPage /> },
       {
         path: 'app',
         element: (

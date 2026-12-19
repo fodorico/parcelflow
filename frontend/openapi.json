@@ -190,7 +190,8 @@
               "not_delivered",
               "cannot_reschedule",
               "payment_required",
-              "not_on_route"
+              "not_on_route",
+              "tracking_not_found"
             ],
             "title": "Detail",
             "type": "string"
@@ -1140,6 +1141,99 @@
           "user"
         ],
         "title": "TokenRead",
+        "type": "object"
+      },
+      "TrackingEventRead": {
+        "description": "One step of a shipment as anyone with its tracking code sees it: no names, no proof.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FailureReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/ShipmentStatus"
+          }
+        },
+        "required": [
+          "status",
+          "at"
+        ],
+        "title": "TrackingEventRead",
+        "type": "object"
+      },
+      "TrackingRead": {
+        "description": "What the tracking code alone shows, so a recipient can follow a shipment without an\naccount. It leaves out who sends and receives, the address, the phone, the PIN and the\nproof: only where it stands.",
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "district": {
+            "title": "District",
+            "type": "string"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/TrackingEventRead"
+            },
+            "title": "History",
+            "type": "array"
+          },
+          "packages": {
+            "title": "Packages",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ShipmentStatus"
+          },
+          "stops_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stops Before"
+          },
+          "tracking_code": {
+            "title": "Tracking Code",
+            "type": "string"
+          },
+          "window_end": {
+            "format": "time",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "time",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tracking_code",
+          "status",
+          "district",
+          "city",
+          "window_start",
+          "window_end",
+          "packages",
+          "history"
+        ],
+        "title": "TrackingRead",
         "type": "object"
       },
       "UserCreate": {
@@ -3444,6 +3538,59 @@
         "summary": "Update Vehicle Slot",
         "tags": [
           "shipments"
+        ]
+      }
+    },
+    "/api/track/{tracking_code}": {
+      "get": {
+        "description": "Where a shipment stands, by its tracking code (letters in any case).",
+        "operationId": "track",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tracking_code",
+            "required": true,
+            "schema": {
+              "title": "Tracking Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackingRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Track",
+        "tags": [
+          "tracking"
         ]
       }
     },

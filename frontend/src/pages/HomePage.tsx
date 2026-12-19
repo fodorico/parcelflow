@@ -32,6 +32,9 @@ export function HomePage() {
             </Link>
           </div>
         )}
+        <Link to="/track" className="link link-readable">
+          {t('track.link')}
+        </Link>
         <ApiStatus />
       </section>
       <ul className="grid gap-4 sm:grid-cols-3">
