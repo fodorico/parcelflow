@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     # Where proof-of-delivery photos and signatures are kept (a volume in Docker).
     proof_dir: str = "./data/proofs"
 
+    # How often the server erases recipients' details past each country's retention days; 0 turns
+    # it off (e.g. to run `python -m app.erase_personal_data` from cron instead).
+    erase_every_minutes: int = Field(default=6 * 60, ge=0)
+
 
 @lru_cache
 def get_settings() -> Settings:

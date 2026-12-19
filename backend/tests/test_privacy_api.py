@@ -1,9 +1,13 @@
 """Erasing recipients' details some days after the delivery."""
 
-from httpx import AsyncClient
+import asyncio
+
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.erase_personal_data import Eraser
+from tests.conftest import make_client, settings_for
 from tests.test_proofs_api import JPEG, delivered, proof_url, put
 from tests.test_shipments_api import CreateUser, world
 
@@ -60,3 +64,30 @@ async def test_an_admin_keeps_details_some_days_and_then_they_are_erased(
         "retention_days"
     ] is None
     assert (await client.get("/api/privacy", headers=w.h["courier"])).status_code == 403
+
+
+async def test_the_server_erases_by_itself_once_a_retention_is_set(
+    client: AsyncClient, create_user: CreateUser, engine: AsyncEngine, database_url: str
+) -> None:
+    w = await world(client, create_user)
+    old_id, _ = await delivered(w)
+    recent_id, _ = await delivered(w)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE shipment_events SET at = at - interval '40 days' WHERE shipment_id = :id"),
+            {"id": old_id},
+        )
+    await client.put("/api/privacy", json={"retention_days": 30}, headers=w.h["admin"])
+
+    async with make_client(settings_for(database_url, erase_every_minutes=60)) as server:
+        transport = server._transport
+        assert isinstance(transport, ASGITransport)
+        eraser: Eraser = transport.app.state.eraser  # type: ignore[attr-defined]
+        await asyncio.wait_for(eraser.ran.wait(), timeout=10)
+        assert eraser.runs == 1
+
+    mine = {
+        s["id"]: s for s in (await client.get("/api/shipments", headers=w.h["customer"])).json()
+    }
+    assert mine[old_id]["recipient"] == "—"
+    assert mine[recent_id]["recipient"] != "—"
