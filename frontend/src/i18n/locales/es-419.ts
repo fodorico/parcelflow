@@ -254,6 +254,27 @@ export const es419: Translation = {
       courierFull: '{{name}} (sin lugar)',
       assign: 'Asignar',
       return: 'Volver al depósito',
+      zones: {
+        title: 'Zonas',
+        hint: 'Cada zona junta barrios con el repartidor que suele cubrirlos. Asignar por zona pone en la ruta de ese repartidor lo que está en el depósito para hoy.',
+        empty: 'Todavía no hay zonas.',
+        name: 'Nombre de la zona',
+        districts: 'Barrios, separados por coma',
+        courier: 'Repartidor de la zona',
+        noCourier: 'Sin repartidor',
+        add: 'Agregar zona',
+        remove: 'Borrar {{name}}',
+        assign: 'Asignar por zona',
+        assigning: 'Asignando…',
+        assigned_one: 'Se asignó {{count}} envío.',
+        assigned_other: 'Se asignaron {{count}} envíos.',
+        unmatched_one:
+          '{{count}} quedó en el depósito: su barrio no está en ninguna zona con repartidor.',
+        unmatched_other:
+          '{{count}} quedaron en el depósito: su barrio no está en ninguna zona con repartidor.',
+        full_one: '{{count}} no entró en el vehículo de su repartidor.',
+        full_other: '{{count}} no entraron en el vehículo de su repartidor.',
+      },
     },
   },
   apiStatus: {
@@ -343,6 +364,9 @@ export const es419: Translation = {
     payment_required:
       'Este envío se cobra al entregar: elegí si pagó en efectivo o por transferencia.',
     not_on_route: 'Ese envío ya no está en tu camioneta.',
+    zone_not_found: 'Esa zona ya no existe. Recargá la página.',
+    zone_name_taken: 'Ya hay una zona con ese nombre. Elegí otro.',
+    district_taken: 'Uno de esos barrios ya está en otra zona. Sacalo de allá o de acá.',
     already_returning: 'Ya se pidió la devolución de este envío.',
     date_out_of_range: 'Elegí un día desde hoy hasta 60 días adelante.',
     adult_check_required: 'Confirmá que verificaste que quien recibe es mayor de edad.',

@@ -250,6 +250,27 @@ export const en = {
       courierFull: '{{name}} (full)',
       assign: 'Assign',
       return: 'Back to the warehouse',
+      zones: {
+        title: 'Zones',
+        hint: 'Each zone groups districts under the courier who usually covers them. Assigning by zone puts what is in the warehouse for today on that courier’s route.',
+        empty: 'No zones yet.',
+        name: 'Zone name',
+        districts: 'Districts, separated by commas',
+        courier: 'Zone courier',
+        noCourier: 'No courier',
+        add: 'Add zone',
+        remove: 'Delete {{name}}',
+        assign: 'Assign by zone',
+        assigning: 'Assigning…',
+        assigned_one: '{{count}} shipment assigned.',
+        assigned_other: '{{count}} shipments assigned.',
+        unmatched_one:
+          '{{count}} stayed in the warehouse: its district is in no zone with a courier.',
+        unmatched_other:
+          '{{count}} stayed in the warehouse: their district is in no zone with a courier.',
+        full_one: '{{count}} didn’t fit in its courier’s vehicle.',
+        full_other: '{{count}} didn’t fit in their courier’s vehicle.',
+      },
     },
   },
   apiStatus: {
@@ -338,6 +359,9 @@ export const en = {
     payment_required:
       'This shipment is paid on delivery: pick whether they paid in cash or by transfer.',
     not_on_route: 'That shipment is no longer in your vehicle.',
+    zone_not_found: 'That zone no longer exists. Reload the page.',
+    zone_name_taken: 'There is already a zone with that name. Pick another.',
+    district_taken: 'One of those districts is already in another zone. Remove it there or here.',
     already_returning: 'A return of this shipment was already requested.',
     date_out_of_range: 'Pick a day from today up to 60 days ahead.',
     adult_check_required: 'Confirm that you checked the recipient is of age.',

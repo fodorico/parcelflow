@@ -340,6 +340,27 @@ async def receive_shipment(shipment_id: uuid.UUID, user: AdminUser, db: DbSessio
     return (await _read(db, user, [shipment]))[0]
 
 
+async def put_on_route(db: DbSession, shipment: Shipment, courier: User, user: User) -> None:
+    """Put the shipment last on the courier's route, if its packages fit (every package on the
+    route counts until it's delivered); 409 courier_full otherwise. Doesn't commit."""
+    # Lock the courier's row too, so two assignments to the same route get different stops.
+    await db.scalar(select(User.id).where(User.id == courier.id).with_for_update())
+    if courier.capacity is not None:
+        on_board = await db.scalar(
+            select(func.coalesce(func.sum(Shipment.packages), 0)).where(
+                Shipment.courier_id == courier.id, Shipment.status != ShipmentStatus.DELIVERED
+            )
+        )
+        if (on_board or 0) + shipment.packages > courier.capacity:
+            raise HTTPException(status.HTTP_409_CONFLICT, "courier_full")
+    last_stop = await db.scalar(
+        select(func.max(Shipment.stop)).where(Shipment.courier_id == courier.id)
+    )
+    shipment.courier_id = courier.id
+    shipment.stop = (last_stop or 0) + 1
+    await _add_event(db, shipment, ShipmentStatus.ASSIGNED, user, courier_id=courier.id)
+
+
 @router.post("/{shipment_id}/assign", responses=NOT_FOUND | CONFLICT)
 async def assign_shipment(
     shipment_id: uuid.UUID, body: AssignmentCreate, user: AdminUser, db: DbSession
@@ -361,22 +382,7 @@ async def assign_shipment(
         or courier.country_code != shipment.country_code
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "courier_not_found")
-    # Lock the courier's row too, so two assignments to the same route get different stops.
-    await db.scalar(select(User.id).where(User.id == courier.id).with_for_update())
-    if courier.capacity is not None:
-        on_board = await db.scalar(
-            select(func.coalesce(func.sum(Shipment.packages), 0)).where(
-                Shipment.courier_id == courier.id, Shipment.status != ShipmentStatus.DELIVERED
-            )
-        )
-        if (on_board or 0) + shipment.packages > courier.capacity:
-            raise HTTPException(status.HTTP_409_CONFLICT, "courier_full")
-    last_stop = await db.scalar(
-        select(func.max(Shipment.stop)).where(Shipment.courier_id == courier.id)
-    )
-    shipment.courier_id = courier.id
-    shipment.stop = (last_stop or 0) + 1
-    await _add_event(db, shipment, ShipmentStatus.ASSIGNED, user, courier_id=courier.id)
+    await put_on_route(db, shipment, courier, user)
     await _commit(db)
     return (await _read(db, user, [shipment]))[0]
 

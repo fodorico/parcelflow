@@ -48,7 +48,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto('/admin')
       await expect(page.getByRole('heading', { name: 'Hi, Ana Ruiz!' })).toBeVisible()
       await page.getByRole('tab', { name: 'In the warehouse (1)' }).click()
-      await expect(page.getByLabel('Courier')).toBeVisible()
+      await expect(page.getByLabel('Courier', { exact: true })).toBeVisible()
       await expectNoViolations(page)
     })
 

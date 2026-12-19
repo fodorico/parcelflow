@@ -288,3 +288,34 @@ class ShipmentMessage(Base):
     author_name: Mapped[str] = mapped_column(String(120))
     body: Mapped[str] = mapped_column(String(1000))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Zone(Base):
+    """A part of a country's city made of districts, with the courier who usually covers it. The
+    admin uses it to put the day's shipments on routes in one go."""
+
+    __tablename__ = "zones"
+    __table_args__ = (UniqueConstraint("country_code", "name", name="uq_zones_country_name"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    country_code: Mapped[CountryCode] = mapped_column(_enum(CountryCode, 2))
+    name: Mapped[str] = mapped_column(String(80))
+    courier_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class ZoneDistrict(Base):
+    """One district of a zone. A district belongs to one zone of its country at most; `key` is
+    the name without case or accents, so "Nuñez" and "NUÑEZ" are the same district."""
+
+    __tablename__ = "zone_districts"
+    __table_args__ = (
+        UniqueConstraint("country_code", "key", name="uq_zone_districts_country_key"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    zone_id: Mapped[int] = mapped_column(ForeignKey("zones.id", ondelete="CASCADE"), index=True)
+    country_code: Mapped[CountryCode] = mapped_column(_enum(CountryCode, 2))
+    key: Mapped[str] = mapped_column(String(120))
+    # As the admin typed it.
+    name: Mapped[str] = mapped_column(String(120))

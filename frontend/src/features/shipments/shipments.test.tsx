@@ -295,6 +295,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/zones': Response.json([]),
       'GET /api/users': Response.json([
         user({ id: 7, role: 'courier', full_name: 'Bruno Díaz', capacity: 20 }),
         user({ id: 8, role: 'courier', full_name: 'Full Courier', capacity: 1 }),
@@ -323,10 +324,63 @@ describe('shipments', () => {
     })
   })
 
+  it('an admin adds a zone and assigns the warehouse by zone', async () => {
+    const zone = {
+      id: 1,
+      name: 'Centro',
+      districts: ['Balvanera', 'Almagro'],
+      courier_id: 7,
+      courier_name: 'Bruno Díaz',
+    }
+    let zones: unknown[] = []
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/zones': () => Response.json(zones),
+      'GET /api/users': Response.json([user({ id: 7, role: 'courier', full_name: 'Bruno Díaz' })]),
+      'GET /api/shipments': Response.json([shipment({ status: 'in_warehouse' })]),
+      'POST /api/zones': () => {
+        zones = [zone]
+        return Response.json(zone, { status: 201 })
+      },
+      'POST /api/zones/assign': Response.json({
+        assigned: [shipment({ status: 'assigned', courier_id: 7, stop: 1 })],
+        unmatched: 2,
+        full: 0,
+      }),
+    })
+    renderApp('/admin')
+
+    expect(await screen.findByText('No zones yet.')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Zone name'), 'Centro')
+    await userEvent.type(
+      screen.getByLabelText('Districts, separated by commas'),
+      'Balvanera, Almagro,',
+    )
+    await userEvent.selectOptions(screen.getByLabelText('Zone courier'), '7')
+    await userEvent.click(screen.getByRole('button', { name: 'Add zone' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, 'POST /api/zones')).toEqual({
+        name: 'Centro',
+        districts: ['Balvanera', 'Almagro'],
+        courier_id: 7,
+      })
+    })
+    expect(await screen.findByText('Balvanera, Almagro')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Assign by zone' }))
+    expect(
+      await screen.findByText(
+        '1 shipment assigned. 2 stayed in the warehouse: their district is in no zone with a courier.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('an admin optimizes a courier route and sees how much shorter it is', async () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/zones': Response.json([]),
       'GET /api/users': Response.json([user({ id: 7, role: 'courier', full_name: 'Bruno Díaz' })]),
       'GET /api/shipments': Response.json([
         shipment({ status: 'assigned', courier_id: 7, stop: 1 }),
