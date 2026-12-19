@@ -135,15 +135,17 @@ class WebhookDispatcher:
         self._tasks: set[asyncio.Task[None]] = set()
 
     def shipments_changed(self, shipment_ids: Sequence[uuid.UUID]) -> None:
+        # Finished tasks are dropped here rather than in a done callback, which isn't always run
+        # before a drain looks at the set.
+        self._tasks = {task for task in self._tasks if not task.done()}
         for shipment_id in dict.fromkeys(shipment_ids):
-            task = asyncio.create_task(self._tell(shipment_id))
-            self._tasks.add(task)
-            task.add_done_callback(self._tasks.discard)
+            self._tasks.add(asyncio.create_task(self._tell(shipment_id)))
 
     async def drain(self) -> None:
         """Waits for the calls in flight (tests, and shutdown)."""
-        while self._tasks:
-            await asyncio.gather(*list(self._tasks), return_exceptions=True)
+        while pending := {task for task in self._tasks if not task.done()}:
+            await asyncio.wait(pending)
+        self._tasks.clear()
 
     async def _tell(self, shipment_id: uuid.UUID) -> None:
         async with self.sessions() as db:
