@@ -57,6 +57,9 @@ import type {
   TrackingRead,
   UserCreate,
   UserRead,
+  WebhookCreate,
+  WebhookRead,
+  WebhookTestRead,
   ZoneAssignmentRead,
   ZoneCreate,
   ZoneRead,
@@ -4229,6 +4232,388 @@ export const useSetCourierCosts = <TError = ErrorRead | HTTPValidationError, TCo
   TContext
 > => {
   return useMutation(getSetCourierCostsMutationOptions(options), queryClient)
+}
+
+export const getListWebhooksUrl = () => {
+  return `/api/webhooks`
+}
+
+/**
+ * @summary List Webhooks
+ */
+export const listWebhooks = async (
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<WebhookRead[]> => {
+  return apiFetch<WebhookRead[]>(getListWebhooksUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListWebhooksQueryKey = () => {
+  return [`/api/webhooks`] as const
+}
+
+export const getListWebhooksQueryOptions = <
+  TData = Awaited<ReturnType<typeof listWebhooks>>,
+  TError = ErrorRead,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhooks>>, TError, TData>>
+  request?: SecondParameter<typeof apiFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListWebhooksQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listWebhooks>>> = ({ signal }) =>
+    listWebhooks({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listWebhooks>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWebhooksQueryResult = NonNullable<Awaited<ReturnType<typeof listWebhooks>>>
+export type ListWebhooksQueryError = ErrorRead
+
+export function useListWebhooks<
+  TData = Awaited<ReturnType<typeof listWebhooks>>,
+  TError = ErrorRead,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhooks>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWebhooks>>,
+          TError,
+          Awaited<ReturnType<typeof listWebhooks>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWebhooks<
+  TData = Awaited<ReturnType<typeof listWebhooks>>,
+  TError = ErrorRead,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhooks>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWebhooks>>,
+          TError,
+          Awaited<ReturnType<typeof listWebhooks>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListWebhooks<
+  TData = Awaited<ReturnType<typeof listWebhooks>>,
+  TError = ErrorRead,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhooks>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Webhooks
+ */
+
+export function useListWebhooks<
+  TData = Awaited<ReturnType<typeof listWebhooks>>,
+  TError = ErrorRead,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listWebhooks>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListWebhooksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateWebhookUrl = () => {
+  return `/api/webhooks`
+}
+
+/**
+ * A new webhook with its own secret. Only https URLs on public hosts; three per customer.
+ * @summary Create Webhook
+ */
+export const createWebhook = async (
+  webhookCreate: WebhookCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<WebhookRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<WebhookRead>(getCreateWebhookUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(webhookCreate),
+  })
+}
+
+export const getCreateWebhookMutationKey = () => ['createWebhook'] as const
+
+export const getCreateWebhookMutationOptions = <TError = ErrorRead, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createWebhook>>,
+    TError,
+    CreateWebhookMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createWebhook>>,
+  TError,
+  CreateWebhookMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateWebhookMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createWebhook>>,
+    CreateWebhookMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return createWebhook(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof createWebhook>>>
+export type CreateWebhookMutationBody = WebhookCreate
+export type CreateWebhookMutationError = ErrorRead
+export type CreateWebhookMutationVariables = { data: WebhookCreate }
+
+/**
+ * @summary Create Webhook
+ */
+export const useCreateWebhook = <TError = ErrorRead, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createWebhook>>,
+      TError,
+      CreateWebhookMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createWebhook>>,
+  TError,
+  CreateWebhookMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateWebhookMutationOptions(options), queryClient)
+}
+
+export const getDeleteWebhookUrl = (webhookId: string) => {
+  return `/api/webhooks/${webhookId}`
+}
+
+/**
+ * @summary Delete Webhook
+ */
+export const deleteWebhook = async (
+  webhookId: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<void> => {
+  return apiFetch<void>(getDeleteWebhookUrl(webhookId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getDeleteWebhookMutationKey = () => ['deleteWebhook'] as const
+
+export const getDeleteWebhookMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteWebhook>>,
+    TError,
+    DeleteWebhookMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteWebhook>>,
+  TError,
+  DeleteWebhookMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteWebhookMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteWebhook>>,
+    DeleteWebhookMutationVariables
+  > = (props) => {
+    const { webhookId } = props ?? {}
+
+    return deleteWebhook(webhookId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof deleteWebhook>>>
+
+export type DeleteWebhookMutationError = ErrorRead | HTTPValidationError
+export type DeleteWebhookMutationVariables = { webhookId: string }
+
+/**
+ * @summary Delete Webhook
+ */
+export const useDeleteWebhook = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteWebhook>>,
+      TError,
+      DeleteWebhookMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteWebhook>>,
+  TError,
+  DeleteWebhookMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteWebhookMutationOptions(options), queryClient)
+}
+
+export const getTestWebhookUrl = (webhookId: string) => {
+  return `/api/webhooks/${webhookId}/test`
+}
+
+/**
+ * Calls the webhook now with a `ping` and says how it answered, so the store can check it.
+ * @summary Test Webhook
+ */
+export const testWebhook = async (
+  webhookId: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<WebhookTestRead> => {
+  return apiFetch<WebhookTestRead>(getTestWebhookUrl(webhookId), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getTestWebhookMutationKey = () => ['testWebhook'] as const
+
+export const getTestWebhookMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof testWebhook>>,
+    TError,
+    TestWebhookMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof testWebhook>>,
+  TError,
+  TestWebhookMutationVariables,
+  TContext
+> => {
+  const mutationKey = getTestWebhookMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof testWebhook>>,
+    TestWebhookMutationVariables
+  > = (props) => {
+    const { webhookId } = props ?? {}
+
+    return testWebhook(webhookId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type TestWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof testWebhook>>>
+
+export type TestWebhookMutationError = ErrorRead | HTTPValidationError
+export type TestWebhookMutationVariables = { webhookId: string }
+
+/**
+ * @summary Test Webhook
+ */
+export const useTestWebhook = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof testWebhook>>,
+      TError,
+      TestWebhookMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof testWebhook>>,
+  TError,
+  TestWebhookMutationVariables,
+  TContext
+> => {
+  return useMutation(getTestWebhookMutationOptions(options), queryClient)
 }
 
 export const getListZonesUrl = () => {

@@ -467,6 +467,42 @@ describe('shipments', () => {
     expect(await screen.findByText('Erased the details of 4 shipments.')).toBeInTheDocument()
   })
 
+  it('a store adds a webhook and tests it', async () => {
+    const hook = {
+      id: 'a0000000-0000-4000-8000-000000000001',
+      url: 'https://tienda.example.com/hooks',
+      secret: 'f'.repeat(64),
+      is_active: true,
+      created_at: '2026-12-19T12:00:00Z',
+      last_attempt_at: null,
+      last_status: null,
+      last_error: null,
+    }
+    let hooks: unknown[] = []
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([]),
+      'GET /api/webhooks': () => Response.json(hooks),
+      'POST /api/webhooks': () => {
+        hooks = [hook]
+        return Response.json(hook, { status: 201 })
+      },
+      [`POST /api/webhooks/${hook.id}/test`]: Response.json({ status: 204, error: null }),
+    })
+    renderApp('/app')
+
+    await userEvent.click(await screen.findByText('Notices to your online store (webhooks)'))
+    await userEvent.type(await screen.findByLabelText('Webhook address'), hook.url)
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, 'POST /api/webhooks')).toEqual({ url: hook.url })
+    })
+    expect(await screen.findByText('f'.repeat(64))).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Test' }))
+    expect(await screen.findByText('It answered 204.')).toBeInTheDocument()
+  })
+
   it('an admin optimizes a courier route and sees how much shorter it is', async () => {
     const fetchMock = mockFetch({
       ...health,

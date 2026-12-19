@@ -30,4 +30,6 @@ def get_session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
 
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
     async with get_session_factory(request)() as session:
+        # Shipments whose status changes are told to their store's webhooks once committed.
+        session.info["webhooks"] = getattr(request.app.state, "webhooks", None)
         yield session

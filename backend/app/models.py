@@ -377,3 +377,21 @@ class PrivacySettings(Base):
 
     country_code: Mapped[CountryCode] = mapped_column(_enum(CountryCode, 2), primary_key=True)
     retention_days: Mapped[int | None]
+
+
+class Webhook(Base):
+    """A URL of a customer's (an online store's) that hears when their shipments change."""
+
+    __tablename__ = "webhooks"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    customer_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    url: Mapped[str] = mapped_column(String(500))
+    # Signs every call, so the store can tell it came from ParcelFlow.
+    secret: Mapped[str] = mapped_column(String(64))
+    is_active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # How the last call went: the answer's status, or why nothing answered.
+    last_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[int | None]
+    last_error: Mapped[str | None] = mapped_column(String(200))

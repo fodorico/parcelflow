@@ -60,6 +60,9 @@ ErrorCode = Literal[
     "shift_closed",
     "odometer_back",
     "no_retention",
+    "webhook_url",
+    "too_many_webhooks",
+    "webhook_not_found",
 ]
 
 
@@ -557,3 +560,29 @@ class PrivacyRead(BaseModel):
 
 class ErasureRead(BaseModel):
     erased: int
+
+
+class WebhookCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: Annotated[str, _text(500)]
+
+
+class WebhookRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    url: str
+    secret: str
+    is_active: bool
+    created_at: datetime
+    last_attempt_at: datetime | None
+    last_status: int | None
+    last_error: str | None
+
+
+class WebhookTestRead(BaseModel):
+    """How a test call went: the store's answer, or why nothing answered."""
+
+    status: int | None
+    error: str | None

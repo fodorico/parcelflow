@@ -17,12 +17,14 @@ from app.api import (
     shipments,
     tracking,
     users,
+    webhooks,
     zones,
 )
 from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
 from app.demo import seed_demo_accounts
 from app.proofs import LocalProofStorage
+from app.webhooks import HttpWebhookSender, WebhookDispatcher
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -40,6 +42,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             app.state.settings = settings
             app.state.proofs = LocalProofStorage(Path(settings.proof_dir))
             app.state.session_factory = create_session_factory(engine)
+            app.state.webhooks = WebhookDispatcher(app.state.session_factory, HttpWebhookSender())
+            stack.push_async_callback(app.state.webhooks.drain)
             if settings.demo_mode:
                 await seed_demo_accounts(app.state.session_factory)
             yield
@@ -67,6 +71,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(zones.router)
     app.include_router(shifts.router)
     app.include_router(privacy.router)
+    app.include_router(webhooks.router)
     return app
 
 
