@@ -98,6 +98,7 @@ export const en = {
     hideHistory: 'Hide history',
     receivedBy: 'Received by {{name}}',
     proofPhoto: 'Photo of the delivery',
+    visitPhoto: 'Photo of the visit',
     proofSignature: 'Signature of the recipient',
     proofMissing: "Couldn't load this file. Reload the page to try again.",
     window: '{{start}} to {{end}}',
@@ -125,6 +126,23 @@ export const en = {
       empty: "You haven't sent anything yet.",
       pin: 'Delivery PIN:',
       pinHint: 'give it to whoever receives the package; the courier asks for it.',
+    },
+    instructions: {
+      title: 'Delivery instructions',
+      hint: 'Doorbell, gate code, where to leave it. The courier sees them before arriving.',
+      edit: 'Change instructions',
+      add: 'Add instructions',
+      save: 'Save instructions',
+      cancel: 'Cancel',
+    },
+    reschedule: {
+      open: 'Reschedule delivery',
+      title: 'Another visit',
+      hint: 'Pick other hours and, if you want, where to leave it. It goes back on the courier’s route.',
+      reception: 'Leave it at reception',
+      neighbor: 'Leave it with a neighbor',
+      save: 'Ask for another visit',
+      cancel: 'Cancel',
     },
     rating: {
       question: 'How was the delivery?',
@@ -259,6 +277,8 @@ export const en = {
     message_id_taken: 'That message was already sent. Reload the page to see it.',
     wrong_pin: "That PIN doesn't match. Ask the recipient for the 4 digits the sender gave them.",
     not_delivered: 'You can rate a shipment once it has been delivered.',
+    cannot_reschedule:
+      "This shipment can't be rescheduled anymore: it was refused or there were already 3 visits. Write to the warehouse in the messages.",
     invalidData: 'Some fields are not valid. Check them and try again.',
   },
 }

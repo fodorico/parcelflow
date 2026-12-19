@@ -177,7 +177,8 @@
               "proof_type",
               "message_id_taken",
               "wrong_pin",
-              "not_delivered"
+              "not_delivered",
+              "cannot_reschedule"
             ],
             "title": "Detail",
             "type": "string"
@@ -225,6 +226,26 @@
           "status"
         ],
         "title": "HealthRead",
+        "type": "object"
+      },
+      "InstructionsUpdate": {
+        "description": "What the courier should know to deliver: the bell, a gate code, where to leave it. Null\nclears them.",
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "title": "InstructionsUpdate",
         "type": "object"
       },
       "Language": {
@@ -390,6 +411,40 @@
           "stars"
         ],
         "title": "RatingCreate",
+        "type": "object"
+      },
+      "RescheduleCreate": {
+        "description": "The customer asks for another try after a failed delivery: new hours, and optionally new\ninstructions (left as they were when absent).",
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "window_end": {
+            "format": "time",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "time",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window_start",
+          "window_end"
+        ],
+        "title": "RescheduleCreate",
         "type": "object"
       },
       "Role": {
@@ -2017,7 +2072,7 @@
     },
     "/api/shipments/{shipment_id}/events/{event_id}/proofs/{kind}": {
       "get": {
-        "description": "The photo or signature of a delivery, for anyone who can see the shipment.",
+        "description": "The photo or signature of a delivery, or the photo of a failed visit, for anyone who can\nsee the shipment.",
         "operationId": "get_proof",
         "parameters": [
           {
@@ -2124,7 +2179,7 @@
         ]
       },
       "put": {
-        "description": "The courier attaches the photo or the signature to their own delivery: a JPEG or PNG of up\nto 5 MB, sent as the request body. Sending it again replaces it.",
+        "description": "The courier attaches the photo or the signature to their own delivery, or the photo of a\nfailed visit that shows they went: a JPEG or PNG of up to 5 MB, sent as the request body.\nSending it again replaces it.",
         "operationId": "upload_proof",
         "parameters": [
           {
@@ -2256,6 +2311,105 @@
           }
         ],
         "summary": "Upload Proof",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/{shipment_id}/instructions": {
+      "put": {
+        "description": "The customer changes what the courier should know to deliver, until it's delivered.",
+        "operationId": "update_instructions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shipment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstructionsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Instructions",
         "tags": [
           "shipments"
         ]
@@ -2624,6 +2778,105 @@
           }
         ],
         "summary": "Receive Shipment",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/{shipment_id}/reschedule": {
+      "post": {
+        "description": "After a failed visit, the customer picks new hours (and may leave new instructions). The\nshipment goes back on the same courier's route, last; if the admin already took it off, it\nwaits in the warehouse. Not after a refusal, nor after three failed visits.",
+        "operationId": "reschedule_shipment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shipment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reschedule Shipment",
         "tags": [
           "shipments"
         ]

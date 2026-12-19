@@ -28,12 +28,14 @@ import type {
   ErrorRead,
   HTTPValidationError,
   HealthRead,
+  InstructionsUpdate,
   ListShipmentsParams,
   ListUsersParams,
   LoginCreate,
   MessageCreate,
   MessageRead,
   RatingCreate,
+  RescheduleCreate,
   ShipmentCreate,
   ShipmentRead,
   SignupCreate,
@@ -1613,7 +1615,8 @@ export const getGetProofUrl = (
 }
 
 /**
- * The photo or signature of a delivery, for anyone who can see the shipment.
+ * The photo or signature of a delivery, or the photo of a failed visit, for anyone who can
+ * see the shipment.
  * @summary Get Proof
  */
 export const getProof = async (
@@ -1764,8 +1767,9 @@ export const getUploadProofUrl = (
 }
 
 /**
- * The courier attaches the photo or the signature to their own delivery: a JPEG or PNG of up
- * to 5 MB, sent as the request body. Sending it again replaces it.
+ * The courier attaches the photo or the signature to their own delivery, or the photo of a
+ * failed visit that shows they went: a JPEG or PNG of up to 5 MB, sent as the request body.
+ * Sending it again replaces it.
  * @summary Upload Proof
  */
 export const uploadProof = async (
@@ -1871,6 +1875,114 @@ export const useUploadProof = <TError = ErrorRead | HTTPValidationError, TContex
   TContext
 > => {
   return useMutation(getUploadProofMutationOptions(options), queryClient)
+}
+
+export const getUpdateInstructionsUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/instructions`
+}
+
+/**
+ * The customer changes what the courier should know to deliver, until it's delivered.
+ * @summary Update Instructions
+ */
+export const updateInstructions = async (
+  shipmentId: string,
+  instructionsUpdate: InstructionsUpdate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getUpdateInstructionsUrl(shipmentId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(instructionsUpdate),
+  })
+}
+
+export const getUpdateInstructionsMutationKey = () => ['updateInstructions'] as const
+
+export const getUpdateInstructionsMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateInstructions>>,
+    TError,
+    UpdateInstructionsMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateInstructions>>,
+  TError,
+  UpdateInstructionsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateInstructionsMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateInstructions>>,
+    UpdateInstructionsMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return updateInstructions(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateInstructionsMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateInstructions>>
+>
+export type UpdateInstructionsMutationBody = InstructionsUpdate
+export type UpdateInstructionsMutationError = ErrorRead | HTTPValidationError
+export type UpdateInstructionsMutationVariables = { shipmentId: string; data: InstructionsUpdate }
+
+/**
+ * @summary Update Instructions
+ */
+export const useUpdateInstructions = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateInstructions>>,
+      TError,
+      UpdateInstructionsMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateInstructions>>,
+  TError,
+  UpdateInstructionsMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateInstructionsMutationOptions(options), queryClient)
 }
 
 export const getListMessagesUrl = (shipmentId: string) => {
@@ -2293,6 +2405,116 @@ export const useReceiveShipment = <TError = ErrorRead | HTTPValidationError, TCo
   TContext
 > => {
   return useMutation(getReceiveShipmentMutationOptions(options), queryClient)
+}
+
+export const getRescheduleShipmentUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/reschedule`
+}
+
+/**
+ * After a failed visit, the customer picks new hours (and may leave new instructions). The
+ * shipment goes back on the same courier's route, last; if the admin already took it off, it
+ * waits in the warehouse. Not after a refusal, nor after three failed visits.
+ * @summary Reschedule Shipment
+ */
+export const rescheduleShipment = async (
+  shipmentId: string,
+  rescheduleCreate: RescheduleCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getRescheduleShipmentUrl(shipmentId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(rescheduleCreate),
+  })
+}
+
+export const getRescheduleShipmentMutationKey = () => ['rescheduleShipment'] as const
+
+export const getRescheduleShipmentMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rescheduleShipment>>,
+    TError,
+    RescheduleShipmentMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rescheduleShipment>>,
+  TError,
+  RescheduleShipmentMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRescheduleShipmentMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rescheduleShipment>>,
+    RescheduleShipmentMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return rescheduleShipment(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RescheduleShipmentMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rescheduleShipment>>
+>
+export type RescheduleShipmentMutationBody = RescheduleCreate
+export type RescheduleShipmentMutationError = ErrorRead | HTTPValidationError
+export type RescheduleShipmentMutationVariables = { shipmentId: string; data: RescheduleCreate }
+
+/**
+ * @summary Reschedule Shipment
+ */
+export const useRescheduleShipment = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof rescheduleShipment>>,
+      TError,
+      RescheduleShipmentMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof rescheduleShipment>>,
+  TError,
+  RescheduleShipmentMutationVariables,
+  TContext
+> => {
+  return useMutation(getRescheduleShipmentMutationOptions(options), queryClient)
 }
 
 export const getReturnShipmentUrl = (shipmentId: string) => {

@@ -145,3 +145,23 @@ async def test_a_mark_sent_late_keeps_the_couriers_time_within_the_history(
     naive = await w.act(shipment["id"], "fail", reason="refused", at="2026-12-18T10:00:00")
     assert naive.status_code == 422
     assert str(uuid.UUID(past.json()["id"]))
+
+
+async def test_a_failed_visit_keeps_a_photo_that_the_courier_went(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    await w.act(shipment["id"], "start")
+    response = await w.act(shipment["id"], "fail", reason="nobody_home")
+    event_id = response.json()["history"][-1]["id"]
+
+    photo = await put(w, proof_url(shipment["id"], event_id), JPEG)
+    signature = await put(w, proof_url(shipment["id"], event_id, "signature"), PNG)
+
+    assert photo.status_code == 200, photo.text
+    assert photo.json()["history"][-1]["has_photo"] is True
+    assert signature.status_code == 404
+    seen = await client.get(proof_url(shipment["id"], event_id), headers=w.h["customer"])
+    assert seen.status_code == 200
+    assert seen.content == JPEG

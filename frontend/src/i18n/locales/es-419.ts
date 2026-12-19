@@ -101,6 +101,7 @@ export const es419: Translation = {
     hideHistory: 'Ocultar historial',
     receivedBy: 'Lo recibió {{name}}',
     proofPhoto: 'Foto de la entrega',
+    visitPhoto: 'Foto de la visita',
     proofSignature: 'Firma de quien recibió',
     proofMissing: 'No se pudo cargar este archivo. Recargá la página para probar de nuevo.',
     window: 'de {{start}} a {{end}}',
@@ -128,6 +129,23 @@ export const es419: Translation = {
       empty: 'Todavía no mandaste nada.',
       pin: 'PIN de entrega:',
       pinHint: 'pasáselo a quien recibe el paquete; el repartidor se lo pide.',
+    },
+    instructions: {
+      title: 'Instrucciones de entrega',
+      hint: 'Timbre, código del portón, dónde dejarlo. El repartidor las ve antes de llegar.',
+      edit: 'Cambiar instrucciones',
+      add: 'Agregar instrucciones',
+      save: 'Guardar instrucciones',
+      cancel: 'Cancelar',
+    },
+    reschedule: {
+      open: 'Reprogramar entrega',
+      title: 'Otra visita',
+      hint: 'Elegí otro horario y, si querés, dónde dejarlo. Vuelve a la ruta del repartidor.',
+      reception: 'Dejalo en portería',
+      neighbor: 'Dejalo con un vecino',
+      save: 'Pedir otra visita',
+      cancel: 'Cancelar',
     },
     rating: {
       question: '¿Cómo fue la entrega?',
@@ -263,6 +281,8 @@ export const es419: Translation = {
     message_id_taken: 'Ese mensaje ya se envió. Recargá la página para verlo.',
     wrong_pin: 'Ese PIN no coincide. Pedile a quien recibe los 4 dígitos que le pasó quien envía.',
     not_delivered: 'Podés calificar un envío una vez que se entregó.',
+    cannot_reschedule:
+      'Este envío ya no se puede reprogramar: lo rechazaron o ya hubo 3 visitas. Escribile al depósito por los mensajes.',
     invalidData: 'Algunos campos no son válidos. Revisalos y volvé a intentar.',
   },
 }

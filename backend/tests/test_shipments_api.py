@@ -315,10 +315,17 @@ async def test_a_failure_needs_a_reason_and_a_delivery_needs_who_received_it(
 
     assert (await w.act(shipment["id"], "fail")).status_code == 422
     assert (await w.act(shipment["id"], "deliver")).status_code == 422
+    located_start = await w.act(shipment["id"], "retry", location={"latitude": 0, "longitude": 0})
+    assert located_start.status_code == 422
+    # A failed visit keeps where the courier was, as a record that they went.
     located_failure = await w.act(
-        shipment["id"], "fail", reason="nobody_home", location={"latitude": 0, "longitude": 0}
+        shipment["id"],
+        "fail",
+        reason="nobody_home",
+        location={"latitude": -34.6, "longitude": -58.4, "accuracy_m": 8},
     )
-    assert located_failure.status_code == 422
+    assert located_failure.status_code == 200
+    assert located_failure.json()["history"][-1]["latitude"] == -34.6
 
 
 async def test_a_courier_cant_act_on_another_route(
@@ -471,3 +478,106 @@ async def test_the_customer_rates_a_delivered_shipment(
     for who in ("other_customer", "courier", "admin"):
         refused = await client.post(url, json={"stars": 1}, headers=w.h[who])
         assert refused.status_code in (403, 404), who
+
+
+async def failed(w: World, reason: str = "nobody_home", **changes: Any) -> dict[str, Any]:
+    shipment = await w.on_route(**changes)
+    assert (await w.act(shipment["id"], "start")).status_code == 200
+    response = await w.act(shipment["id"], "fail", reason=reason)
+    assert response.status_code == 200, response.text
+    return dict(response.json())
+
+
+async def test_the_customer_reschedules_a_failed_visit(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    other = await w.on_route()
+    shipment = await failed(w)
+    url = f"/api/shipments/{shipment['id']}/reschedule"
+    body = {"window_start": "16:00:00", "window_end": "19:00:00", "notes": "Dejalo en portería"}
+
+    for who in ("other_customer", "courier", "admin"):
+        refused = await client.post(url, json=body, headers=w.h[who])
+        assert refused.status_code in (403, 404), who
+    backwards = await client.post(
+        url, json={"window_start": "19:00:00", "window_end": "16:00:00"}, headers=w.h["customer"]
+    )
+    assert backwards.status_code == 422
+
+    again = await client.post(url, json=body, headers=w.h["customer"])
+    assert again.status_code == 200, again.text
+    read = again.json()
+    assert read["status"] == "assigned"
+    assert (read["window_start"], read["window_end"]) == ("16:00:00", "19:00:00")
+    assert read["notes"] == "Dejalo en portería"
+    assert read["courier_id"] == w.users["courier"].id
+    assert read["stop"] > other["stop"]
+    assert read["history"][-1]["by_role"] == "customer"
+    # Only after a failed visit.
+    twice = await client.post(url, json=body, headers=w.h["customer"])
+    assert twice.status_code == 409
+    assert twice.json()["detail"] == "invalid_transition"
+
+
+async def test_a_refusal_or_three_failed_visits_cant_be_rescheduled(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    body = {"window_start": "16:00:00", "window_end": "19:00:00"}
+    refused = await failed(w, reason="refused")
+    response = await client.post(
+        f"/api/shipments/{refused['id']}/reschedule", json=body, headers=w.h["customer"]
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"] == "cannot_reschedule"
+
+    shipment = await failed(w)
+    url = f"/api/shipments/{shipment['id']}/reschedule"
+    for _ in range(2):
+        assert (await client.post(url, json=body, headers=w.h["customer"])).status_code == 200
+        await w.act(shipment["id"], "start")
+        await w.act(shipment["id"], "fail", reason="nobody_home")
+    third = await client.post(url, json=body, headers=w.h["customer"])
+    assert third.status_code == 409
+    assert third.json()["detail"] == "cannot_reschedule"
+
+
+async def test_a_rescheduled_shipment_off_the_route_waits_in_the_warehouse(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await failed(w)
+    assert (await w.admin(f"{shipment['id']}/return")).status_code == 200
+    # Back in the warehouse it can't be rescheduled; the admin assigns it again.
+    response = await client.post(
+        f"/api/shipments/{shipment['id']}/reschedule",
+        json={"window_start": "16:00:00", "window_end": "19:00:00"},
+        headers=w.h["customer"],
+    )
+    assert response.status_code == 409
+
+
+async def test_the_customer_changes_the_delivery_instructions_until_delivered(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    url = f"/api/shipments/{shipment['id']}/instructions"
+
+    changed = await client.put(
+        url, json={"notes": " Timbre 3B, portón verde "}, headers=w.h["customer"]
+    )
+    assert changed.status_code == 200
+    seen = await client.get(f"/api/shipments/{shipment['id']}", headers=w.h["courier"])
+    assert seen.json()["notes"] == "Timbre 3B, portón verde"
+    cleared = await client.put(url, json={"notes": None}, headers=w.h["customer"])
+    assert cleared.json()["notes"] is None
+    for who in ("other_customer", "courier", "admin"):
+        refused = await client.put(url, json={"notes": "x"}, headers=w.h[who])
+        assert refused.status_code in (403, 404), who
+
+    await w.act(shipment["id"], "start")
+    await w.act(shipment["id"], "deliver", received_by="Lucía")
+    late = await client.put(url, json={"notes": "x"}, headers=w.h["customer"])
+    assert late.status_code == 409

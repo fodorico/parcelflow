@@ -1,36 +1,226 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { rateShipment } from '../../api/generated/api'
+import { rateShipment, rescheduleShipment, updateInstructions } from '../../api/generated/api'
 import type { ShipmentRead } from '../../api/generated/model'
 import type { useShipmentChange } from './useShipments'
 
-/** What only the customer does with a shipment: pass on its PIN, and rate it once delivered. */
-export function CustomerExtras({
-  shipment,
-  change,
-}: {
-  shipment: ShipmentRead
-  change: ReturnType<typeof useShipmentChange>
-}) {
+type Change = ReturnType<typeof useShipmentChange>
+
+/**
+ * What only the customer does with a shipment: pass on its PIN, change the delivery instructions
+ * until it's delivered, ask for another visit after a failed one, and rate it once delivered.
+ */
+export function CustomerExtras({ shipment, change }: { shipment: ShipmentRead; change: Change }) {
   const { t } = useTranslation()
   if (shipment.status === 'delivered') return <RateForm shipment={shipment} change={change} />
-  if (!shipment.delivery_pin || shipment.status === 'failed') return null
   return (
-    <p className="text-sm">
-      {t('shipments.customer.pin')}{' '}
-      <strong className="font-mono text-base tracking-widest">{shipment.delivery_pin}</strong>
-      <span className="text-base-content/80"> · {t('shipments.customer.pinHint')}</span>
-    </p>
+    <div className="flex w-full flex-col gap-2">
+      {shipment.delivery_pin && shipment.status !== 'failed' ? (
+        <p className="text-sm">
+          {t('shipments.customer.pin')}{' '}
+          <strong className="font-mono text-base tracking-widest">{shipment.delivery_pin}</strong>
+          <span className="text-base-content/80"> · {t('shipments.customer.pinHint')}</span>
+        </p>
+      ) : null}
+      {shipment.status === 'failed' ? (
+        <RescheduleForm shipment={shipment} change={change} />
+      ) : (
+        <InstructionsForm shipment={shipment} change={change} />
+      )}
+    </div>
   )
 }
 
-function RateForm({
-  shipment,
-  change,
-}: {
-  shipment: ShipmentRead
-  change: ReturnType<typeof useShipmentChange>
-}) {
+function InstructionsForm({ shipment, change }: { shipment: ShipmentRead; change: Change }) {
+  const { t } = useTranslation()
+  const id = useId()
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(shipment.notes ?? '')
+  if (!editing) {
+    return (
+      <div>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs"
+          onClick={() => {
+            setText(shipment.notes ?? '')
+            setEditing(true)
+          }}
+        >
+          {t(shipment.notes ? 'shipments.instructions.edit' : 'shipments.instructions.add')}
+        </button>
+      </div>
+    )
+  }
+  return (
+    <form
+      className="flex w-full flex-col gap-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const notes = text.trim() || null
+        change.mutate(() => updateInstructions(shipment.id, { notes }), {
+          onSuccess: () => {
+            setEditing(false)
+          },
+        })
+      }}
+    >
+      <label htmlFor={id} className="text-sm font-medium">
+        {t('shipments.instructions.title')}
+      </label>
+      <p className="text-sm text-base-content/80">{t('shipments.instructions.hint')}</p>
+      <textarea
+        id={id}
+        className="textarea textarea-sm"
+        maxLength={500}
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value)
+        }}
+      />
+      <div className="flex gap-2">
+        <button type="submit" className="btn btn-primary btn-sm" disabled={change.isPending}>
+          {t('shipments.instructions.save')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => {
+            setEditing(false)
+          }}
+        >
+          {t('shipments.instructions.cancel')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function RescheduleForm({ shipment, change }: { shipment: ShipmentRead; change: Change }) {
+  const { t } = useTranslation()
+  const startId = useId()
+  const endId = useId()
+  const notesId = useId()
+  const [open, setOpen] = useState(false)
+  const [start, setStart] = useState(shipment.window_start.slice(0, 5))
+  const [end, setEnd] = useState(shipment.window_end.slice(0, 5))
+  const [notes, setNotes] = useState(shipment.notes ?? '')
+  if (!open) {
+    return (
+      <div>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => {
+            setOpen(true)
+          }}
+        >
+          {t('shipments.reschedule.open')}
+        </button>
+      </div>
+    )
+  }
+  const inOrder = start !== '' && end !== '' && start < end
+  return (
+    <form
+      className="flex w-full flex-col gap-2"
+      aria-label={t('shipments.reschedule.title')}
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!inOrder) return
+        const text = notes.trim()
+        change.mutate(
+          () =>
+            rescheduleShipment(shipment.id, {
+              window_start: start,
+              window_end: end,
+              ...(text ? { notes: text } : {}),
+            }),
+          {
+            onSuccess: () => {
+              setOpen(false)
+            },
+          },
+        )
+      }}
+    >
+      <p className="text-sm font-medium">{t('shipments.reschedule.title')}</p>
+      <p className="text-sm text-base-content/80">{t('shipments.reschedule.hint')}</p>
+      <div className="flex flex-wrap gap-2">
+        <label htmlFor={startId} className="flex flex-col text-sm">
+          {t('shipments.fields.windowStart')}
+          <input
+            id={startId}
+            type="time"
+            className="input input-sm"
+            value={start}
+            onChange={(event) => {
+              setStart(event.target.value)
+            }}
+          />
+        </label>
+        <label htmlFor={endId} className="flex flex-col text-sm">
+          {t('shipments.fields.windowEnd')}
+          <input
+            id={endId}
+            type="time"
+            className="input input-sm"
+            value={end}
+            onChange={(event) => {
+              setEnd(event.target.value)
+            }}
+          />
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {(['reception', 'neighbor'] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className="btn btn-outline btn-xs"
+            onClick={() => {
+              setNotes(t(`shipments.reschedule.${key}`))
+            }}
+          >
+            {t(`shipments.reschedule.${key}`)}
+          </button>
+        ))}
+      </div>
+      <label htmlFor={notesId} className="text-sm font-medium">
+        {t('shipments.instructions.title')}
+      </label>
+      <textarea
+        id={notesId}
+        className="textarea textarea-sm"
+        maxLength={500}
+        value={notes}
+        onChange={(event) => {
+          setNotes(event.target.value)
+        }}
+      />
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          className="btn btn-primary btn-sm"
+          disabled={change.isPending || !inOrder}
+        >
+          {t('shipments.reschedule.save')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => {
+            setOpen(false)
+          }}
+        >
+          {t('shipments.reschedule.cancel')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function RateForm({ shipment, change }: { shipment: ShipmentRead; change: Change }) {
   const { t } = useTranslation()
   const commentId = useId()
   const [editing, setEditing] = useState(shipment.rating == null)

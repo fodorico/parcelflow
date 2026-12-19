@@ -154,6 +154,62 @@ describe('shipments', () => {
     expect(screen.getByRole('button', { name: 'Change rating' })).toBeInTheDocument()
   })
 
+  it('a customer asks for another visit after a failed one, to leave it at reception', async () => {
+    const failed = shipment({ status: 'failed', window_start: '09:00:00', window_end: '13:00:00' })
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([failed]),
+      [`POST /api/shipments/${failed.id}/reschedule`]: Response.json({
+        ...failed,
+        status: 'assigned',
+      }),
+    })
+    renderApp('/app')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Reschedule delivery' }))
+    const from = screen.getByLabelText('Deliver from')
+    await userEvent.clear(from)
+    await userEvent.type(from, '16:00')
+    const to = screen.getByLabelText('Deliver until')
+    await userEvent.clear(to)
+    await userEvent.type(to, '19:00')
+    await userEvent.click(screen.getByRole('button', { name: 'Leave it at reception' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Ask for another visit' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `POST /api/shipments/${failed.id}/reschedule`)).toEqual({
+        window_start: '16:00',
+        window_end: '19:00',
+        notes: 'Leave it at reception',
+      })
+    })
+  })
+
+  it('a customer changes the delivery instructions', async () => {
+    const waiting = shipment({ status: 'assigned', notes: null })
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([waiting]),
+      [`PUT /api/shipments/${waiting.id}/instructions`]: Response.json({
+        ...waiting,
+        notes: 'Bell 3B',
+      }),
+    })
+    renderApp('/app')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add instructions' }))
+    await userEvent.type(screen.getByLabelText('Delivery instructions'), ' Bell 3B ')
+    await userEvent.click(screen.getByRole('button', { name: 'Save instructions' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `PUT /api/shipments/${waiting.id}/instructions`)).toEqual({
+        notes: 'Bell 3B',
+      })
+    })
+  })
+
   it('a courier says why a stop failed', async () => {
     const id = crypto.randomUUID()
     const fetchMock = mockFetch({
