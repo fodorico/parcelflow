@@ -6,15 +6,23 @@ customers, couriers and administrators.
 > Practice and portfolio project. Payments and other external providers are mocked: they look
 > real but no real money or data is involved.
 
-## Features (planned)
+## Features
 
-- **Customers:** create a shipment (origin, destination, pickup and delivery time slots), get an
-  instant quote, pay (mocked) and track the courier on a map with the status history.
-- **Couriers:** new job notifications, optimized route, status updates and proof of delivery
-  (signature and photo).
-- **Administrators:** order assignment, pricing, performance metrics and user management.
-- Email / SMS / push alerts, reports and data export.
-- English and Latin American Spanish UI; multiple currencies.
+- **Customers:** create shipments (or import up to 500 from a CSV), pick the day (up to 60 days
+  ahead), mark them urgent, ask for a photo, a signature or an ID check for adults, cash on
+  delivery, pickups and returns; follow each one with its history, how many stops come before it
+  and the delivery PIN; rate it; talk with the courier and the warehouse. Online stores add
+  webhooks that hear, signed, when their shipments change. Anyone with a tracking code can follow
+  it on `/track` without an account.
+- **Couriers:** the day's route in order, start and end of the shift with the odometer, loading
+  scans, route optimization (PyVRP), delivery with proof (photo, signature, PIN, age check, how a
+  cash-on-delivery was paid), failed visits with a photo, and a printable route sheet.
+- **Administrators:** receive, assign one by one or by district zones, optimize each courier's
+  route, take shipments back to the warehouse; see each courier's load, shift, cash and cost per
+  delivery; set how many days recipients' details are kept after delivery and erase them
+  (also `python -m app.erase_personal_data` from a daily cron).
+- English and Latin American Spanish UI; countries AR, US and ES with their currencies and time
+  zones. The Android app [Reparto](https://github.com/fodorico/reparto) uses the same API.
 
 See [`docs/roadmap.md`](docs/roadmap.md) for the phased plan.
 
