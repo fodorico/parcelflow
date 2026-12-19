@@ -31,6 +31,8 @@ import type {
   ListShipmentsParams,
   ListUsersParams,
   LoginCreate,
+  MessageCreate,
+  MessageRead,
   ShipmentCreate,
   ShipmentRead,
   SignupCreate,
@@ -1868,6 +1870,238 @@ export const useUploadProof = <TError = ErrorRead | HTTPValidationError, TContex
   TContext
 > => {
   return useMutation(getUploadProofMutationOptions(options), queryClient)
+}
+
+export const getListMessagesUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/messages`
+}
+
+/**
+ * The shipment's conversation, oldest first.
+ * @summary List Messages
+ */
+export const listMessages = async (
+  shipmentId: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<MessageRead[]> => {
+  return apiFetch<MessageRead[]>(getListMessagesUrl(shipmentId), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListMessagesQueryKey = (shipmentId: string) => {
+  return [`/api/shipments/${shipmentId}/messages`] as const
+}
+
+export const getListMessagesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMessages>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMessages>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListMessagesQueryKey(shipmentId)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMessages>>> = ({ signal }) =>
+    listMessages(shipmentId, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: shipmentId !== null && shipmentId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof listMessages>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type ListMessagesQueryResult = NonNullable<Awaited<ReturnType<typeof listMessages>>>
+export type ListMessagesQueryError = ErrorRead | HTTPValidationError
+
+export function useListMessages<
+  TData = Awaited<ReturnType<typeof listMessages>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMessages>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMessages>>,
+          TError,
+          Awaited<ReturnType<typeof listMessages>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMessages<
+  TData = Awaited<ReturnType<typeof listMessages>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMessages>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMessages>>,
+          TError,
+          Awaited<ReturnType<typeof listMessages>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMessages<
+  TData = Awaited<ReturnType<typeof listMessages>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMessages>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Messages
+ */
+
+export function useListMessages<
+  TData = Awaited<ReturnType<typeof listMessages>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  shipmentId: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listMessages>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListMessagesQueryOptions(shipmentId, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getSendMessageUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/messages`
+}
+
+/**
+ * Add a message. Sending the same id again by the same person returns the first one (200);
+ * an id someone else used answers 409 message_id_taken.
+ * @summary Send Message
+ */
+export const sendMessage = async (
+  shipmentId: string,
+  messageCreate: MessageCreate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<MessageRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<MessageRead>(getSendMessageUrl(shipmentId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(messageCreate),
+  })
+}
+
+export const getSendMessageMutationKey = () => ['sendMessage'] as const
+
+export const getSendMessageMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof sendMessage>>,
+    TError,
+    SendMessageMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof sendMessage>>,
+  TError,
+  SendMessageMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSendMessageMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof sendMessage>>,
+    SendMessageMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return sendMessage(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type SendMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendMessage>>>
+export type SendMessageMutationBody = MessageCreate
+export type SendMessageMutationError = ErrorRead | HTTPValidationError
+export type SendMessageMutationVariables = { shipmentId: string; data: MessageCreate }
+
+/**
+ * @summary Send Message
+ */
+export const useSendMessage = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof sendMessage>>,
+      TError,
+      SendMessageMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof sendMessage>>,
+  TError,
+  SendMessageMutationVariables,
+  TContext
+> => {
+  return useMutation(getSendMessageMutationOptions(options), queryClient)
 }
 
 export const getReceiveShipmentUrl = (shipmentId: string) => {

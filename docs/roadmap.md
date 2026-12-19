@@ -53,6 +53,9 @@ Split into small PRs:
   and what to do; a server that doesn't answer shows a retry page instead of the login page; a
   session that ends mid-use sends the user to log in with a note; a screen that breaks shows a
   reload page; a proof file that can't load says so.
+- [x] Messages about a shipment (`feat/shipment-messages`): its customer, its courier and the
+  admins of its country talk in one conversation per shipment, in the web and the Android app;
+  quick replies, and a count of new messages on each shipment.
 - Pickup address and pickup window (today a shipment only has where it goes).
 - Instant quote from admin-defined rates.
 

@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ShipmentRead } from '../../api/generated/model'
 import { hour } from './format'
+import { Conversation } from './Conversation'
 import { History } from './History'
 import { StatusBadge } from './StatusBadge'
+import { SEEN_EVENT, unread } from './unread'
 
 /** One shipment: who and where, its status, the actions this role can take and its history. */
 export function ShipmentCard({
@@ -17,6 +19,8 @@ export function ShipmentCard({
 }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const [talking, setTalking] = useState(false)
+  const news = useUnread(shipment.id, shipment.message_count ?? 0)
   return (
     <article className="card border border-base-300 bg-base-100">
       <div className="card-body gap-2 p-4">
@@ -41,18 +45,53 @@ export function ShipmentCard({
           <StatusBadge status={shipment.status} />
         </div>
         {actions ? <div className="flex flex-wrap items-end gap-2">{actions}</div> : null}
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm self-start"
-          aria-expanded={open}
-          onClick={() => {
-            setOpen(!open)
-          }}
-        >
-          {open ? t('shipments.hideHistory') : t('shipments.showHistory')}
-        </button>
+        <div className="flex flex-wrap gap-1">
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            aria-expanded={open}
+            onClick={() => {
+              setOpen(!open)
+            }}
+          >
+            {open ? t('shipments.hideHistory') : t('shipments.showHistory')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            aria-expanded={talking}
+            onClick={() => {
+              setTalking(!talking)
+            }}
+          >
+            {talking
+              ? t('messages.hide')
+              : t('messages.show', { count: shipment.message_count ?? 0 })}
+            {!talking && news > 0 ? (
+              <span className="badge badge-primary badge-sm">
+                {t('messages.unread', { count: news })}
+              </span>
+            ) : null}
+          </button>
+        </div>
         {open ? <History shipment={shipment} /> : null}
+        {talking ? <Conversation shipment={shipment} /> : null}
       </div>
     </article>
   )
+}
+
+/** Messages of the shipment not shown in this browser yet; updates when any conversation is read. */
+function useUnread(shipmentId: string, total: number): number {
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    const bump = () => {
+      setTick((n) => n + 1)
+    }
+    window.addEventListener(SEEN_EVENT, bump)
+    return () => {
+      window.removeEventListener(SEEN_EVENT, bump)
+    }
+  }, [])
+  return unread(shipmentId, total)
 }

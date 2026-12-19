@@ -205,4 +205,56 @@ describe('shipments', () => {
       'Something went wrong (error 418). Reload the page and try again.',
     )
   })
+
+  it('a customer reads the conversation and answers with a quick reply', async () => {
+    localStorage.clear()
+    const one = shipment({ message_count: 1, last_message_at: '2026-11-09T12:00:00Z' })
+    let messages = [
+      {
+        id: 'm1',
+        author_id: 9,
+        author_role: 'courier',
+        author_name: 'Martín Gómez',
+        body: 'Voy en camino.',
+        created_at: '2026-11-09T12:00:00Z',
+      },
+    ]
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': () => Response.json([one]),
+      [`GET /api/shipments/${one.id}/messages`]: () => Response.json(messages),
+      [`POST /api/shipments/${one.id}/messages`]: (init) => {
+        const sent = JSON.parse(init?.body as string) as { id: string; body: string }
+        const message = {
+          id: sent.id,
+          author_id: 1,
+          author_role: 'customer',
+          author_name: 'Ana Ruiz',
+          body: sent.body,
+          created_at: '2026-11-09T12:05:00Z',
+        }
+        messages = [...messages, message]
+        return Response.json(message, { status: 201 })
+      },
+    })
+    renderApp('/app')
+
+    const open = await screen.findByRole('button', { name: /Messages \(1\)/ })
+    expect(within(open).getByText('1 new')).toBeInTheDocument()
+    await userEvent.click(open)
+
+    expect(await screen.findByText('Voy en camino.')).toBeInTheDocument()
+    expect(screen.getByText(/Martín Gómez · Courier/)).toBeInTheDocument()
+    await userEvent.click(
+      screen.getByRole('button', { name: 'You can leave it with the doorman.' }),
+    )
+
+    expect(await screen.findByText(/^You · Customer/)).toBeInTheDocument()
+    expect(bodyOf(fetchMock, `POST /api/shipments/${one.id}/messages`)).toMatchObject({
+      body: 'You can leave it with the doorman.',
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Hide messages' }))
+    expect(screen.queryByText('1 new')).not.toBeInTheDocument()
+  })
 })

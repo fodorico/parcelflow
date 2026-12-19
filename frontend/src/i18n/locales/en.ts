@@ -169,6 +169,29 @@ export const en = {
     online: 'Service online',
     offline: 'Service unavailable',
   },
+  messages: {
+    title: 'Messages',
+    show_one: 'Messages ({{count}})',
+    show_other: 'Messages ({{count}})',
+    hide: 'Hide messages',
+    unread_one: '{{count}} new',
+    unread_other: '{{count}} new',
+    empty:
+      'No messages yet. Write to the customer, the courier or the warehouse about this shipment.',
+    you: 'You',
+    label: 'Message',
+    placeholder: 'Write a message…',
+    send: 'Send',
+    quick: 'Quick replies',
+    quickReplies: {
+      onMyWay: "I'm on my way.",
+      atTheDoor: "I'm at the door.",
+      nobodyAnswers: "I'm here but nobody answers.",
+      leaveWithDoorman: 'You can leave it with the doorman.',
+      callOnArrival: 'Please call me when you arrive.',
+      checking: "We're looking into it.",
+    },
+  },
   routeError: {
     title: 'Something went wrong on this page',
     body: 'Reload the page. If it happens again, go back to the start.',
@@ -220,6 +243,7 @@ export const en = {
     proof_not_found: 'That delivery has no such photo or signature.',
     proof_too_large: 'The file is too large: up to 5 MB.',
     proof_type: 'Only JPEG or PNG images can be attached.',
+    message_id_taken: 'That message was already sent. Reload the page to see it.',
     invalidData: 'Some fields are not valid. Check them and try again.',
   },
 }

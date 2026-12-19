@@ -35,6 +35,7 @@ ErrorCode = Literal[
     "proof_not_found",
     "proof_too_large",
     "proof_type",
+    "message_id_taken",
 ]
 
 
@@ -55,6 +56,7 @@ Text120 = Annotated[str, _text(120)]
 Text200 = Annotated[str, _text(200)]
 Text500 = Annotated[str, _text(500)]
 Text16 = Annotated[str, _text(16)]
+Text1000 = Annotated[str, _text(1000)]
 
 
 Email = Annotated[EmailStr, AfterValidator(_lowercase)]
@@ -242,3 +244,23 @@ class ShipmentRead(BaseModel):
     created_at: datetime
     # Oldest first.
     history: list[ShipmentEventRead]
+    # The shipment's conversation, so a list can show which ones have news.
+    message_count: int = 0
+    last_message_at: datetime | None = None
+
+
+class MessageCreate(BaseModel):
+    # Optional id chosen by the client: sending the same message again saves it once.
+    id: uuid.UUID | None = None
+    body: Text1000
+
+
+class MessageRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    author_id: int | None
+    author_role: Role
+    author_name: str
+    body: str
+    created_at: datetime
