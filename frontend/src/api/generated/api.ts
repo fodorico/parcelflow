@@ -39,6 +39,7 @@ import type {
   ShipmentCreate,
   ShipmentRead,
   SignupCreate,
+  SlotUpdate,
   TokenRead,
   UserCreate,
   UserRead,
@@ -2600,6 +2601,114 @@ export const useReturnShipment = <TError = ErrorRead | HTTPValidationError, TCon
   TContext
 > => {
   return useMutation(getReturnShipmentMutationOptions(options), queryClient)
+}
+
+export const getUpdateVehicleSlotUrl = (shipmentId: string) => {
+  return `/api/shipments/${shipmentId}/slot`
+}
+
+/**
+ * The courier notes where the package is in their vehicle, while it's on board.
+ * @summary Update Vehicle Slot
+ */
+export const updateVehicleSlot = async (
+  shipmentId: string,
+  slotUpdate: SlotUpdate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead>(getUpdateVehicleSlotUrl(shipmentId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(slotUpdate),
+  })
+}
+
+export const getUpdateVehicleSlotMutationKey = () => ['updateVehicleSlot'] as const
+
+export const getUpdateVehicleSlotMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateVehicleSlot>>,
+    TError,
+    UpdateVehicleSlotMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateVehicleSlot>>,
+  TError,
+  UpdateVehicleSlotMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateVehicleSlotMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateVehicleSlot>>,
+    UpdateVehicleSlotMutationVariables
+  > = (props) => {
+    const { shipmentId, data } = props ?? {}
+
+    return updateVehicleSlot(shipmentId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateVehicleSlotMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateVehicleSlot>>
+>
+export type UpdateVehicleSlotMutationBody = SlotUpdate
+export type UpdateVehicleSlotMutationError = ErrorRead | HTTPValidationError
+export type UpdateVehicleSlotMutationVariables = { shipmentId: string; data: SlotUpdate }
+
+/**
+ * @summary Update Vehicle Slot
+ */
+export const useUpdateVehicleSlot = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateVehicleSlot>>,
+      TError,
+      UpdateVehicleSlotMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateVehicleSlot>>,
+  TError,
+  UpdateVehicleSlotMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateVehicleSlotMutationOptions(options), queryClient)
 }
 
 export const getListUsersUrl = (params?: ListUsersParams) => {

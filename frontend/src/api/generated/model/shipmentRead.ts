@@ -12,6 +12,7 @@ import type { ShipmentStatus } from './shipmentStatus'
 export interface ShipmentRead {
   address: string
   city: string
+  cod_minor?: number | null
   country_code: CountryCode
   courier_id: number | null
   created_at: string
@@ -35,6 +36,7 @@ export interface ShipmentRead {
   status: ShipmentStatus
   stop: number | null
   tracking_code: string
+  vehicle_slot?: string | null
   window_end: string
   window_start: string
 }

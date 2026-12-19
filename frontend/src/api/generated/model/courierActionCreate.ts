@@ -7,6 +7,7 @@
 import type { CourierActionCreateAction } from './courierActionCreateAction'
 import type { FailureReason } from './failureReason'
 import type { Location } from './location'
+import type { PaymentMethod } from './paymentMethod'
 
 /**
  * What the courier did with a stop on their route.
@@ -19,6 +20,7 @@ export interface CourierActionCreate {
   at?: string | null
   id: string
   location?: Location | null
+  payment_method?: PaymentMethod | null
   pin?: string | null
   reason?: FailureReason | null
   received_by?: string | null

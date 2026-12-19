@@ -99,6 +99,12 @@ export const en = {
     receivedBy: 'Received by {{name}}',
     proofPhoto: 'Photo of the delivery',
     visitPhoto: 'Photo of the visit',
+    cod: 'Collect on delivery: {{amount}}',
+    slot: 'In the vehicle: {{slot}}',
+    payment: {
+      cash: 'Cash',
+      transfer: 'Transfer',
+    },
     proofSignature: 'Signature of the recipient',
     proofMissing: "Couldn't load this file. Reload the page to try again.",
     window: '{{start}} to {{end}}',
@@ -115,6 +121,7 @@ export const en = {
       windowStart: 'Deliver from',
       windowEnd: 'Deliver until',
       notes: 'Notes (optional)',
+      cod: 'Collect on delivery (optional)',
     },
     new: {
       open: 'New shipment',
@@ -171,12 +178,15 @@ export const en = {
       confirmDelivery: 'Confirm delivery',
       reason: 'Reason',
       confirmFailure: 'Confirm',
+      payment: 'How did they pay?',
+      paymentPick: 'Pick one',
     },
     admin: {
       title: 'Shipments',
       fleet: 'Fleet',
       noCouriers: 'No active couriers in your country yet.',
       load: '{{load}} of {{capacity}} packages on board',
+      collected: 'Collected {{cash}} in cash and {{transfer}} by transfer',
       loadNoLimit_one: '{{count}} package on board',
       loadNoLimit_other: '{{count}} packages on board',
       empty: 'Nothing here right now.',
@@ -245,6 +255,7 @@ export const en = {
     tooLong: 'Too long.',
     packages: 'Between 1 and 99.',
     windowOrder: 'Must be after the start.',
+    amount: 'An amount above zero, like 12500 or 12500.50.',
   },
   errors: {
     tooManyRequests: 'Too many requests. Wait a moment and try again.',
@@ -277,6 +288,9 @@ export const en = {
     message_id_taken: 'That message was already sent. Reload the page to see it.',
     wrong_pin: "That PIN doesn't match. Ask the recipient for the 4 digits the sender gave them.",
     not_delivered: 'You can rate a shipment once it has been delivered.',
+    payment_required:
+      'This shipment is paid on delivery: pick whether they paid in cash or by transfer.',
+    not_on_route: 'That shipment is no longer in your vehicle.',
     cannot_reschedule:
       "This shipment can't be rescheduled anymore: it was refused or there were already 3 visits. Write to the warehouse in the messages.",
     invalidData: 'Some fields are not valid. Check them and try again.',

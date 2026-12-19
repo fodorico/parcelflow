@@ -29,4 +29,6 @@ export const ErrorReadDetail = {
   wrong_pin: 'wrong_pin',
   not_delivered: 'not_delivered',
   cannot_reschedule: 'cannot_reschedule',
+  payment_required: 'payment_required',
+  not_on_route: 'not_on_route',
 } as const

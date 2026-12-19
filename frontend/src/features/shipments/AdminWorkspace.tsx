@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { money } from './format'
 import {
   assignShipment,
   receiveShipment,
@@ -62,6 +63,7 @@ export function AdminWorkspace({ admin }: { admin: UserRead }) {
                       })
                     : t('shipments.admin.loadNoLimit', { count: load(courier, all) })}
                 </p>
+                <Collected shipments={all.filter((s) => s.courier_id === courier.id)} />
               </li>
             ))}
           </ul>
@@ -202,4 +204,30 @@ function AdminActions({
     default:
       return null
   }
+}
+
+/** What a courier collected on delivery, in cash and by transfer, to square up at the end of the day. */
+function Collected({ shipments }: { shipments: ShipmentRead[] }) {
+  const { t, i18n } = useTranslation()
+  const totals = new Map<string, { cash: number; transfer: number }>()
+  for (const shipment of shipments) {
+    const last = shipment.history.at(-1)
+    if (shipment.status !== 'delivered' || !shipment.cod_minor || !last?.payment_method) continue
+    const total = totals.get(shipment.currency) ?? { cash: 0, transfer: 0 }
+    total[last.payment_method] += shipment.cod_minor
+    totals.set(shipment.currency, total)
+  }
+  if (totals.size === 0) return null
+  return (
+    <>
+      {[...totals].map(([currency, total]) => (
+        <p key={currency} className="text-sm">
+          {t('shipments.admin.collected', {
+            cash: money(total.cash, currency, i18n.language),
+            transfer: money(total.transfer, currency, i18n.language),
+          })}
+        </p>
+      ))}
+    </>
+  )
 }

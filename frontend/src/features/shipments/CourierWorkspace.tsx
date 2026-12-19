@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { recordCourierAction, undoCourierAction, uploadProof } from '../../api/generated/api'
-import { FailureReason, type ShipmentRead } from '../../api/generated/model'
+import { FailureReason, type PaymentMethod, type ShipmentRead } from '../../api/generated/model'
 import { ErrorAlert } from './ErrorAlert'
 import { ShipmentCard } from './ShipmentCard'
 import { useShipmentChange, useShipments } from './useShipments'
@@ -69,10 +69,11 @@ function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Cha
           <DeliverForm
             busy={busy}
             pinRequired={shipment.pin_required ?? false}
+            cashOnDelivery={shipment.cod_minor != null}
             onCancel={() => {
               setMode(null)
             }}
-            onDeliver={(receivedBy, photo, pin) => {
+            onDeliver={(receivedBy, photo, pin, payment) => {
               change.mutate(async () => {
                 const eventId = crypto.randomUUID()
                 await act(id, {
@@ -80,6 +81,7 @@ function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Cha
                   action: 'deliver',
                   received_by: receivedBy,
                   ...(pin ? { pin } : {}),
+                  ...(payment ? { payment_method: payment } : {}),
                 })
                 if (photo) {
                   await uploadProof(id, eventId, 'photo', photo, {
@@ -164,12 +166,19 @@ function StopActions({ shipment, change }: { shipment: ShipmentRead; change: Cha
 function DeliverForm({
   busy,
   pinRequired,
+  cashOnDelivery,
   onDeliver,
   onCancel,
 }: {
   busy: boolean
   pinRequired: boolean
-  onDeliver: (receivedBy: string, photo: File | null, pin: string | null) => void
+  cashOnDelivery: boolean
+  onDeliver: (
+    receivedBy: string,
+    photo: File | null,
+    pin: string | null,
+    payment: PaymentMethod | null,
+  ) => void
   onCancel: () => void
 }) {
   const { t } = useTranslation()
@@ -179,13 +188,25 @@ function DeliverForm({
   const [name, setName] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [pin, setPin] = useState('')
-  const ready = name.trim() !== '' && (!pinRequired || /^[0-9]{4}$/.test(pin))
+  const paymentId = useId()
+  const [payment, setPayment] = useState<PaymentMethod | ''>('')
+  const ready =
+    name.trim() !== '' &&
+    (!pinRequired || /^[0-9]{4}$/.test(pin)) &&
+    (!cashOnDelivery || payment !== '')
   return (
     <form
       className="flex w-full flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault()
-        if (ready) onDeliver(name.trim(), photo, pinRequired ? pin : null)
+        if (ready) {
+          onDeliver(
+            name.trim(),
+            photo,
+            pinRequired ? pin : null,
+            cashOnDelivery && payment !== '' ? payment : null,
+          )
+        }
       }}
     >
       <div className="flex flex-col gap-1">
@@ -221,6 +242,26 @@ function DeliverForm({
               setPin(event.target.value.replace(/[^0-9]/g, ''))
             }}
           />
+        </div>
+      ) : null}
+      {cashOnDelivery ? (
+        <div className="flex flex-col gap-1">
+          <label htmlFor={paymentId} className="text-sm font-medium">
+            {t('shipments.courier.payment')}
+          </label>
+          <select
+            id={paymentId}
+            className="select select-sm"
+            required
+            value={payment}
+            onChange={(event) => {
+              setPayment(event.target.value as PaymentMethod | '')
+            }}
+          >
+            <option value="">{t('shipments.courier.paymentPick')}</option>
+            <option value="cash">{t('shipments.payment.cash')}</option>
+            <option value="transfer">{t('shipments.payment.transfer')}</option>
+          </select>
         </div>
       ) : null}
       <div className="flex flex-col gap-1">

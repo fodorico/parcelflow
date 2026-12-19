@@ -19,6 +19,7 @@ export interface ShipmentCreate {
    * @maxLength 120
    */
   city: string
+  cod_minor?: number | null
   /**
    * @minLength 1
    * @maxLength 120
