@@ -1,4 +1,4 @@
-/** How many of a shipment's messages this browser has shown, to tell which conversations have
+/** How many of a shipment's messages from other people this browser has shown, to tell which conversations have
  * news. Kept in localStorage; without it every message counts as read. */
 const KEY = 'parcelflow:messages-seen'
 

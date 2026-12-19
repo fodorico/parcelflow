@@ -39,11 +39,12 @@ export function Conversation({ shipment }: { shipment: ShipmentRead }) {
     },
   })
   const list = messages.data ?? []
+  const fromOthers = list.filter((m) => m.author_id !== user?.id).length
 
-  // What's on screen counts as read.
+  // What's on screen counts as read; your own messages were never news.
   useEffect(() => {
-    markSeen(shipment.id, list.length)
-  }, [shipment.id, list.length])
+    markSeen(shipment.id, fromOthers)
+  }, [shipment.id, fromOthers])
 
   const submit = (body: string) => {
     const trimmed = body.trim()

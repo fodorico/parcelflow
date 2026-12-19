@@ -635,6 +635,11 @@
             "title": "Message Count",
             "type": "integer"
           },
+          "messages_from_others": {
+            "default": 0,
+            "title": "Messages From Others",
+            "type": "integer"
+          },
           "notes": {
             "anyOf": [
               {

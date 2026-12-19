@@ -63,7 +63,8 @@ def _visible_to(query: Select[Shipment], user: User) -> Select[Shipment]:
     return query.where(Shipment.country_code == user.country_code)
 
 
-async def _read(db: DbSession, shipments: Sequence[Shipment]) -> list[ShipmentRead]:
+async def _read(db: DbSession, user: User, shipments: Sequence[Shipment]) -> list[ShipmentRead]:
+    """The shipments as [user] reads them; messages they didn't write count apart, for badges."""
     ids = [shipment.id for shipment in shipments]
     events: dict[uuid.UUID, list[ShipmentEventRead]] = {id_: [] for id_ in ids}
     if ids:
@@ -74,26 +75,29 @@ async def _read(db: DbSession, shipments: Sequence[Shipment]) -> list[ShipmentRe
         )
         for event in await db.scalars(query):
             events[event.shipment_id].append(ShipmentEventRead.model_validate(event))
-    talk: dict[uuid.UUID, tuple[int, datetime]] = {}
+    talk: dict[uuid.UUID, tuple[int, int, datetime | None]] = {}
     if ids:
+        from_others = ShipmentMessage.author_id.is_distinct_from(user.id)
         counts = (
             select(
                 ShipmentMessage.shipment_id,
                 func.count(),
+                func.count().filter(from_others),
                 func.max(ShipmentMessage.created_at),
             )
             .where(ShipmentMessage.shipment_id.in_(ids))
             .group_by(ShipmentMessage.shipment_id)
         )
-        for shipment_id, count, last in await db.execute(counts):
-            talk[shipment_id] = (count, last)
+        for shipment_id, count, others, last in await db.execute(counts):
+            talk[shipment_id] = (count, others, last)
     return [
         ShipmentRead.model_validate(
             {
                 **{c.key: getattr(s, c.key) for c in Shipment.__table__.columns},
                 "history": events[s.id],
-                "message_count": talk.get(s.id, (0, None))[0],
-                "last_message_at": talk.get(s.id, (0, None))[1],
+                "message_count": talk.get(s.id, (0, 0, None))[0],
+                "messages_from_others": talk.get(s.id, (0, 0, None))[1],
+                "last_message_at": talk.get(s.id, (0, 0, None))[2],
             }
         )
         for s in shipments
@@ -167,7 +171,7 @@ async def list_shipments(
         query = query.order_by(Shipment.stop, Shipment.created_at)
     else:
         query = query.order_by(Shipment.created_at.desc(), Shipment.id)
-    return await _read(db, list(await db.scalars(query)))
+    return await _read(db, user, list(await db.scalars(query)))
 
 
 @router.get("/{shipment_id}", responses=NOT_FOUND)
@@ -177,7 +181,7 @@ async def get_shipment(shipment_id: uuid.UUID, user: CurrentUser, db: DbSession)
     )
     if shipment is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "shipment_not_found")
-    return (await _read(db, [shipment]))[0]
+    return (await _read(db, user, [shipment]))[0]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, responses=CONFLICT)
@@ -191,7 +195,7 @@ async def create_shipment(
             if existing.customer_id != user.id:
                 raise HTTPException(status.HTTP_409_CONFLICT, "shipment_id_taken")
             response.status_code = status.HTTP_200_OK
-            return (await _read(db, [existing]))[0]
+            return (await _read(db, user, [existing]))[0]
     fields = body.model_dump(exclude={"id"})
     for _ in range(3):
         shipment = Shipment(
@@ -222,7 +226,7 @@ async def create_shipment(
             if body.id is not None and await db.get(Shipment, body.id) is not None:
                 raise HTTPException(status.HTTP_409_CONFLICT, "concurrent_change") from None
             continue
-        return (await _read(db, [shipment]))[0]
+        return (await _read(db, user, [shipment]))[0]
     raise HTTPException(status.HTTP_409_CONFLICT, "concurrent_change")
 
 
@@ -233,7 +237,7 @@ async def receive_shipment(shipment_id: uuid.UUID, user: AdminUser, db: DbSessio
     _require(shipment, ShipmentStatus.CREATED)
     await _add_event(db, shipment, ShipmentStatus.IN_WAREHOUSE, user)
     await _commit(db)
-    return (await _read(db, [shipment]))[0]
+    return (await _read(db, user, [shipment]))[0]
 
 
 @router.post("/{shipment_id}/assign", responses=NOT_FOUND | CONFLICT)
@@ -270,7 +274,7 @@ async def assign_shipment(
     shipment.stop = (last_stop or 0) + 1
     await _add_event(db, shipment, ShipmentStatus.ASSIGNED, user, courier_id=courier.id)
     await _commit(db)
-    return (await _read(db, [shipment]))[0]
+    return (await _read(db, user, [shipment]))[0]
 
 
 @router.post("/{shipment_id}/return", responses=NOT_FOUND | CONFLICT)
@@ -284,7 +288,7 @@ async def return_shipment(shipment_id: uuid.UUID, user: AdminUser, db: DbSession
     shipment.stop = None
     await _add_event(db, shipment, ShipmentStatus.IN_WAREHOUSE, user, courier_id=courier_id)
     await _commit(db)
-    return (await _read(db, [shipment]))[0]
+    return (await _read(db, user, [shipment]))[0]
 
 
 @router.post("/{shipment_id}/events", responses=NOT_FOUND | CONFLICT)
@@ -298,7 +302,7 @@ async def record_courier_action(
     if existing is not None:
         if existing.shipment_id != shipment.id:
             raise HTTPException(status.HTTP_409_CONFLICT, "event_id_taken")
-        return (await _read(db, [shipment]))[0]
+        return (await _read(db, user, [shipment]))[0]
     allowed, new_status = COURIER_ACTIONS[body.action]
     _require(shipment, *allowed)
     location = body.location
@@ -325,7 +329,7 @@ async def record_courier_action(
         at=at,
     )
     await _commit(db)
-    return (await _read(db, [shipment]))[0]
+    return (await _read(db, user, [shipment]))[0]
 
 
 @router.delete("/{shipment_id}/events/{event_id}", responses=NOT_FOUND | CONFLICT)
@@ -341,7 +345,7 @@ async def undo_courier_action(
     shipment = await _get_for_update(db, user, shipment_id)
     event = await db.get(ShipmentEvent, event_id)
     if event is None or event.shipment_id != shipment.id:
-        return (await _read(db, [shipment]))[0]
+        return (await _read(db, user, [shipment]))[0]
     last = await _last_event(db, shipment.id)
     if (
         last is None
@@ -361,7 +365,7 @@ async def undo_courier_action(
     await _commit(db)
     for kind in kinds:
         await files.delete(proof_key(event.id, kind))
-    return (await _read(db, [shipment]))[0]
+    return (await _read(db, user, [shipment]))[0]
 
 
 async def _delivered_event(
@@ -419,7 +423,7 @@ async def upload_proof(
     await _commit(db)
     shipment = await db.get(Shipment, shipment_id)
     assert shipment is not None
-    return (await _read(db, [shipment]))[0]
+    return (await _read(db, user, [shipment]))[0]
 
 
 @router.get(

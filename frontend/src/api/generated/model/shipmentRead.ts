@@ -22,6 +22,7 @@ export interface ShipmentRead {
   id: string
   last_message_at?: string | null
   message_count?: number
+  messages_from_others?: number
   notes: string | null
   packages: number
   phone: string | null

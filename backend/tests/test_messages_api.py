@@ -45,6 +45,12 @@ async def test_the_customer_the_courier_and_the_admin_talk_about_a_shipment(
 
     read = await client.get(f"/api/shipments/{shipment['id']}", headers=w.h["customer"])
     assert read.json()["message_count"] == 3
+    assert (
+        read.json()["messages_from_others"] == 2
+    )  # The customer's own message isn't news to them.
+    listed_by_courier = await client.get("/api/shipments", headers=w.h["courier"])
+    mine = next(s for s in listed_by_courier.json() if s["id"] == shipment["id"])
+    assert mine["messages_from_others"] == 2
     assert read.json()["last_message_at"] == listed.json()[-1]["created_at"]
 
 

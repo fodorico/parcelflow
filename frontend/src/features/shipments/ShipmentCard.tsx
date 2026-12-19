@@ -20,7 +20,7 @@ export function ShipmentCard({
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [talking, setTalking] = useState(false)
-  const news = useUnread(shipment.id, shipment.message_count ?? 0)
+  const news = useUnread(shipment.id, shipment.messages_from_others ?? 0)
   return (
     <article className="card border border-base-300 bg-base-100">
       <div className="card-body gap-2 p-4">
