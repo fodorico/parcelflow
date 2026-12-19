@@ -87,6 +87,17 @@ export const en = {
     comingSoon: 'Your workspace is on its way: this is where the next features will appear.',
   },
   shipments: {
+    kind: {
+      pickup: 'Pickup',
+      return: 'Return',
+    },
+    returns: {
+      open: 'Ask to collect it back',
+      title: 'Collect it back from the recipient',
+      hint: 'A courier goes to the same address to collect the package and bring it back.',
+      submit: 'Ask for the return',
+      requested: 'Return requested: it shows in your list as a pickup.',
+    },
     status: {
       created: 'Created',
       in_warehouse: 'In the warehouse',
@@ -131,6 +142,7 @@ export const en = {
       windowEnd: 'Deliver until',
       notes: 'Notes (optional)',
       cod: 'Collect on delivery (optional)',
+      pickup: 'Pickup: a courier collects the package at this address and brings it to us',
     },
     new: {
       open: 'New shipment',
@@ -181,6 +193,7 @@ export const en = {
       stop: 'Stop {{stop}}',
       start: 'Head there',
       deliver: 'Delivered',
+      collect: 'Collected',
       fail: 'Not delivered',
       retry: 'Try again',
       undo: 'Undo',
@@ -308,6 +321,7 @@ export const en = {
     payment_required:
       'This shipment is paid on delivery: pick whether they paid in cash or by transfer.',
     not_on_route: 'That shipment is no longer in your vehicle.',
+    already_returning: 'A return of this shipment was already requested.',
     tracking_not_found:
       "There's no shipment with that code. Check that it's complete, like PF-ABCD2345.",
     cannot_reschedule:

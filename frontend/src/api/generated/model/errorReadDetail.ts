@@ -32,4 +32,5 @@ export const ErrorReadDetail = {
   payment_required: 'payment_required',
   not_on_route: 'not_on_route',
   tracking_not_found: 'tracking_not_found',
+  already_returning: 'already_returning',
 } as const

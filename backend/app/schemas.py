@@ -14,7 +14,14 @@ from pydantic import (
 )
 
 from app.countries import CountryCode, CurrencyCode, Language
-from app.models import FailureReason, PaymentMethod, Role, ShipmentStatus, Vehicle
+from app.models import (
+    FailureReason,
+    PaymentMethod,
+    Role,
+    ShipmentKind,
+    ShipmentStatus,
+    Vehicle,
+)
 
 # Error codes in `detail`: the frontend shows a translated message for each.
 ErrorCode = Literal[
@@ -42,6 +49,7 @@ ErrorCode = Literal[
     "payment_required",
     "not_on_route",
     "tracking_not_found",
+    "already_returning",
 ]
 
 
@@ -163,6 +171,25 @@ class ShipmentCreate(BaseModel):
     # Cash on delivery: what the courier collects from the recipient, in minor units of the
     # customer's currency (centavos for ARS). Absent when the recipient pays nothing.
     cod_minor: int | None = Field(default=None, gt=0, le=100_000_000_000)
+    # A pickup: the courier collects the package at the address and brings it to the warehouse.
+    kind: ShipmentKind = ShipmentKind.DELIVERY
+
+    @model_validator(mode="after")
+    def _window_in_order(self) -> Self:
+        if self.window_end < self.window_start:
+            raise ValueError("window_end is before window_start")
+        if self.kind == ShipmentKind.PICKUP and self.cod_minor is not None:
+            raise ValueError("a pickup collects no cash")
+        return self
+
+
+class ReturnCreate(BaseModel):
+    """The customer asks for a delivered shipment to be collected back from the recipient, at
+    these hours."""
+
+    window_start: time
+    window_end: time
+    notes: Text500 | None = None
 
     @model_validator(mode="after")
     def _window_in_order(self) -> Self:
@@ -330,6 +357,8 @@ class ShipmentRead(BaseModel):
     vehicle_slot: str | None = None
     latitude: float | None = None
     longitude: float | None = None
+    kind: ShipmentKind = ShipmentKind.DELIVERY
+    return_of_id: uuid.UUID | None = None
     # When the courier scanned it into the vehicle; null until loaded.
     loaded_at: datetime | None = None
     # The shipment's conversation, so a list can show which ones have news.
@@ -364,6 +393,8 @@ class TrackingRead(BaseModel):
 
     tracking_code: str
     status: ShipmentStatus
+    # A pickup is collected at the address instead of delivered there.
+    kind: ShipmentKind = ShipmentKind.DELIVERY
     district: str
     city: str
     window_start: time

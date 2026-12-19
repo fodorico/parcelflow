@@ -21,6 +21,7 @@ from app.models import (
     Role,
     Shipment,
     ShipmentEvent,
+    ShipmentKind,
     ShipmentMessage,
     ShipmentStatus,
     User,
@@ -35,6 +36,7 @@ from app.schemas import (
     PointUpdate,
     RatingCreate,
     RescheduleCreate,
+    ReturnCreate,
     ShipmentCreate,
     ShipmentEventRead,
     ShipmentRead,
@@ -179,6 +181,14 @@ async def _commit(db: DbSession) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, "concurrent_change") from None
 
 
+def _off_route(shipment: Shipment) -> ShipmentStatus:
+    """Where a shipment taken off a route waits: a pickup was never collected, so it waits as
+    ordered; anything else waits in the warehouse."""
+    if shipment.kind == ShipmentKind.PICKUP:
+        return ShipmentStatus.CREATED
+    return ShipmentStatus.IN_WAREHOUSE
+
+
 def _require(shipment: Shipment, *allowed: ShipmentStatus) -> None:
     if shipment.status not in allowed:
         raise HTTPException(status.HTTP_409_CONFLICT, "invalid_transition")
@@ -230,7 +240,10 @@ async def create_shipment(
             country_code=user.country_code,
             currency=COUNTRIES[user.country_code].currency,
             status=ShipmentStatus.CREATED,
-            delivery_pin=f"{secrets.randbelow(10_000):04d}",
+            # Only a delivery asks the recipient for a PIN: a pickup hands nothing over.
+            delivery_pin=f"{secrets.randbelow(10_000):04d}"
+            if body.kind == ShipmentKind.DELIVERY
+            else None,
             **fields,
         )
         db.add(shipment)
@@ -274,7 +287,11 @@ async def assign_shipment(
     be an active courier of the same country, with room in the vehicle for its packages (every
     package on the route counts until it's delivered)."""
     shipment = await _get_for_update(db, user, shipment_id)
-    _require(shipment, ShipmentStatus.IN_WAREHOUSE)
+    # A pickup goes on a route straight from the order: the package is still at the address.
+    if shipment.kind == ShipmentKind.PICKUP:
+        _require(shipment, ShipmentStatus.CREATED)
+    else:
+        _require(shipment, ShipmentStatus.IN_WAREHOUSE)
     courier = await db.get(User, body.courier_id)
     if (
         courier is None
@@ -315,7 +332,7 @@ async def return_shipment(shipment_id: uuid.UUID, user: AdminUser, db: DbSession
     # Off the vehicle: where it was there, and that it was loaded, no longer say anything.
     shipment.vehicle_slot = None
     shipment.loaded_at = None
-    await _add_event(db, shipment, ShipmentStatus.IN_WAREHOUSE, user, courier_id=courier_id)
+    await _add_event(db, shipment, _off_route(shipment), user, courier_id=courier_id)
     await _commit(db)
     return (await _read(db, user, [shipment]))[0]
 
@@ -556,7 +573,7 @@ async def reschedule_shipment(
     if body.notes is not None:
         shipment.notes = body.notes
     if shipment.courier_id is None:
-        await _add_event(db, shipment, ShipmentStatus.IN_WAREHOUSE, user)
+        await _add_event(db, shipment, _off_route(shipment), user)
     else:
         await db.scalar(select(User.id).where(User.id == shipment.courier_id).with_for_update())
         last_stop = await db.scalar(
@@ -621,3 +638,57 @@ async def update_load(
         shipment.loaded_at = datetime.now(UTC)
     await _commit(db)
     return (await _read(db, user, [shipment]))[0]
+
+
+@router.post(
+    "/{shipment_id}/return-request",
+    status_code=status.HTTP_201_CREATED,
+    responses=NOT_FOUND | CONFLICT,
+)
+async def request_return(
+    shipment_id: uuid.UUID, body: ReturnCreate, user: CustomerUser, db: DbSession
+) -> ShipmentRead:
+    """The customer asks for a delivered package to be collected back from the recipient: a new
+    pickup at the same address, linked to the delivery. One return per delivery."""
+    original = await _get_for_update(db, user, shipment_id)
+    if original.kind != ShipmentKind.DELIVERY:
+        raise HTTPException(status.HTTP_409_CONFLICT, "invalid_transition")
+    _require(original, ShipmentStatus.DELIVERED)
+    if await db.scalar(select(Shipment.id).where(Shipment.return_of_id == original.id)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "already_returning")
+    pickup = Shipment(
+        id=uuid.uuid4(),
+        tracking_code=_tracking_code(),
+        customer_id=user.id,
+        country_code=original.country_code,
+        currency=original.currency,
+        status=ShipmentStatus.CREATED,
+        kind=ShipmentKind.PICKUP,
+        return_of_id=original.id,
+        recipient=original.recipient,
+        address=original.address,
+        district=original.district,
+        city=original.city,
+        phone=original.phone,
+        packages=original.packages,
+        window_start=body.window_start,
+        window_end=body.window_end,
+        notes=body.notes,
+        latitude=original.latitude,
+        longitude=original.longitude,
+    )
+    db.add(pickup)
+    db.add(
+        ShipmentEvent(
+            id=uuid.uuid4(),
+            shipment_id=pickup.id,
+            position=1,
+            status=ShipmentStatus.CREATED,
+            by_role=user.role,
+            by_user_id=user.id,
+        )
+    )
+    # The delivery's row is locked, so a second request waits and then finds this return; a
+    # tracking code already taken (one in a billion) answers as a concurrent change.
+    await _commit(db)
+    return (await _read(db, user, [pickup]))[0]

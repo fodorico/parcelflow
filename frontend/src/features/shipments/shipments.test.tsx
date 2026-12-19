@@ -380,6 +380,77 @@ describe('shipments', () => {
     })
   })
 
+  it('a customer orders a pickup at an address, with nothing to collect', async () => {
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([]),
+      'POST /api/shipments': Response.json(shipment({ kind: 'pickup' }), { status: 201 }),
+    })
+    renderApp('/app')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'New shipment' }))
+    await userEvent.type(screen.getByLabelText('Recipient'), 'Mi local')
+    await userEvent.type(screen.getByLabelText('Address'), 'Av. Santa Fe 900')
+    await userEvent.type(screen.getByLabelText('District'), 'Retiro')
+    await userEvent.type(screen.getByLabelText('City'), 'Ciudad de Buenos Aires')
+    await userEvent.type(screen.getByLabelText('Collect on delivery (optional)'), '500')
+    await userEvent.click(screen.getByLabelText(/^Pickup:/))
+    expect(screen.queryByLabelText('Collect on delivery (optional)')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Create shipment' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, 'POST /api/shipments')).toMatchObject({
+        kind: 'pickup',
+        cod_minor: null,
+      })
+    })
+  })
+
+  it('a customer asks to collect a delivered package back', async () => {
+    const id = crypto.randomUUID()
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([shipment({ id, status: 'delivered' })]),
+      [`POST /api/shipments/${id}/return-request`]: Response.json(
+        shipment({ kind: 'pickup', return_of_id: id }),
+        { status: 201 },
+      ),
+    })
+    renderApp('/app')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Ask to collect it back' }))
+    fireEvent.change(screen.getByLabelText('Deliver from'), { target: { value: '14:00' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Ask for the return' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `POST /api/shipments/${id}/return-request`)).toEqual({
+        window_start: '14:00',
+        window_end: '18:00',
+      })
+    })
+  })
+
+  it('a return already asked for shows instead of the button, and pickups are marked', async () => {
+    const id = crypto.randomUUID()
+    mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([
+        shipment({ id, status: 'delivered' }),
+        shipment({ kind: 'pickup', return_of_id: id, recipient: 'De vuelta' }),
+      ]),
+    })
+    renderApp('/app')
+
+    expect(
+      await screen.findByText('Return requested: it shows in your list as a pickup.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Return')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ask to collect it back' })).not.toBeInTheDocument()
+  })
+
   it('the history shows who received it and the proof', async () => {
     const delivered = shipment({
       status: 'delivered',

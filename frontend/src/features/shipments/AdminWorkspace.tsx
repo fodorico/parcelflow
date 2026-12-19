@@ -144,7 +144,10 @@ function AdminActions({
   const [courierId, setCourierId] = useState('')
   const busy = change.isPending
   const id = shipment.id
-  switch (shipment.status) {
+  // A pickup goes on a route straight from the order: the package is still at the address.
+  const status =
+    shipment.status === 'created' && shipment.kind === 'pickup' ? 'in_warehouse' : shipment.status
+  switch (status) {
     case 'created':
       return (
         <button

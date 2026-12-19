@@ -191,7 +191,8 @@
               "cannot_reschedule",
               "payment_required",
               "not_on_route",
-              "tracking_not_found"
+              "tracking_not_found",
+              "already_returning"
             ],
             "title": "Detail",
             "type": "string"
@@ -506,6 +507,40 @@
         "title": "RescheduleCreate",
         "type": "object"
       },
+      "ReturnCreate": {
+        "description": "The customer asks for a delivered shipment to be collected back from the recipient, at\nthese hours.",
+        "properties": {
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "window_end": {
+            "format": "time",
+            "title": "Window End",
+            "type": "string"
+          },
+          "window_start": {
+            "format": "time",
+            "title": "Window Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window_start",
+          "window_end"
+        ],
+        "title": "ReturnCreate",
+        "type": "object"
+      },
       "Role": {
         "enum": [
           "customer",
@@ -620,6 +655,10 @@
               }
             ],
             "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ShipmentKind",
+            "default": "delivery"
           },
           "notes": {
             "anyOf": [
@@ -806,6 +845,15 @@
         "title": "ShipmentEventRead",
         "type": "object"
       },
+      "ShipmentKind": {
+        "description": "What the courier does at the stop: hand the package over, or collect it to bring it back.",
+        "enum": [
+          "delivery",
+          "pickup"
+        ],
+        "title": "ShipmentKind",
+        "type": "string"
+      },
       "ShipmentRead": {
         "properties": {
           "address": {
@@ -879,6 +927,10 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ShipmentKind",
+            "default": "delivery"
           },
           "last_message_at": {
             "anyOf": [
@@ -1003,6 +1055,18 @@
           "recipient": {
             "title": "Recipient",
             "type": "string"
+          },
+          "return_of_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Of Id"
           },
           "status": {
             "$ref": "#/components/schemas/ShipmentStatus"
@@ -1215,6 +1279,10 @@
             },
             "title": "History",
             "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ShipmentKind",
+            "default": "delivery"
           },
           "packages": {
             "title": "Packages",
@@ -3562,6 +3630,105 @@
           }
         ],
         "summary": "Return Shipment",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/{shipment_id}/return-request": {
+      "post": {
+        "description": "The customer asks for a delivered package to be collected back from the recipient: a new\npickup at the same address, linked to the delivery. One return per delivery.",
+        "operationId": "request_return",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shipment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Return",
         "tags": [
           "shipments"
         ]

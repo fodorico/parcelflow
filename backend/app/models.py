@@ -102,6 +102,15 @@ class ShipmentStatus(StrEnum):
     FAILED = "failed"
 
 
+class ShipmentKind(StrEnum):
+    """What the courier does at the stop: hand the package over, or collect it to bring it back."""
+
+    DELIVERY = "delivery"
+    # Collect a package at the address (a return from the recipient, or anything the customer
+    # sends back) and bring it to the warehouse. "Delivered" then means collected.
+    PICKUP = "pickup"
+
+
 class PaymentMethod(StrEnum):
     """How the courier collected a cash-on-delivery amount."""
 
@@ -132,6 +141,7 @@ class Shipment(Base):
         CheckConstraint("rating IS NULL OR rating BETWEEN 1 AND 5", name="rating_in_range"),
         CheckConstraint("cod_minor IS NULL OR cod_minor > 0", name="cod_positive"),
         CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="point_complete"),
+        CheckConstraint("kind = 'delivery' OR cod_minor IS NULL", name="no_cash_on_pickup"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
@@ -165,6 +175,13 @@ class Shipment(Base):
     cod_minor: Mapped[int | None] = mapped_column(BigInteger)
     # Where the courier put the package in the vehicle ("Atrás, estante 2"), to find it fast.
     vehicle_slot: Mapped[str | None] = mapped_column(String(40))
+    kind: Mapped[ShipmentKind] = mapped_column(
+        _enum(ShipmentKind, 16), default=ShipmentKind.DELIVERY, server_default="delivery"
+    )
+    # For a return: the delivered shipment it brings back.
+    return_of_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("shipments.id"), index=True, unique=True
+    )
     # When the courier scanned it into the vehicle at the warehouse; cleared if it goes back there.
     loaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Where the address is on the map, once a client geocoded it; the route optimizer uses it.

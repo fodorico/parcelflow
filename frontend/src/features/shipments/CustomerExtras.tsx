@@ -1,6 +1,11 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { rateShipment, rescheduleShipment, updateInstructions } from '../../api/generated/api'
+import {
+  rateShipment,
+  requestReturn,
+  rescheduleShipment,
+  updateInstructions,
+} from '../../api/generated/api'
 import type { ShipmentRead } from '../../api/generated/model'
 import type { useShipmentChange } from './useShipments'
 
@@ -10,9 +15,31 @@ type Change = ReturnType<typeof useShipmentChange>
  * What only the customer does with a shipment: pass on its PIN, change the delivery instructions
  * until it's delivered, ask for another visit after a failed one, and rate it once delivered.
  */
-export function CustomerExtras({ shipment, change }: { shipment: ShipmentRead; change: Change }) {
+export function CustomerExtras({
+  shipment,
+  change,
+  returning = false,
+}: {
+  shipment: ShipmentRead
+  change: Change
+  /** A return of this delivery is already on its way. */
+  returning?: boolean
+}) {
   const { t } = useTranslation()
-  if (shipment.status === 'delivered') return <RateForm shipment={shipment} change={change} />
+  if (shipment.status === 'delivered') {
+    return (
+      <div className="flex w-full flex-col gap-2">
+        <RateForm shipment={shipment} change={change} />
+        {shipment.kind !== 'pickup' ? (
+          returning ? (
+            <p className="text-sm text-base-content/80">{t('shipments.returns.requested')}</p>
+          ) : (
+            <ReturnForm shipment={shipment} change={change} />
+          )
+        ) : null}
+      </div>
+    )
+  }
   return (
     <div className="flex w-full flex-col gap-2">
       {shipment.delivery_pin && shipment.status !== 'failed' ? (
@@ -294,6 +321,97 @@ function RateForm({ shipment, change }: { shipment: ShipmentRead; change: Change
           disabled={change.isPending || stars < 1}
         >
           {t('shipments.rating.save')}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** Asks for a delivered package to be collected back from the recipient, at the hours given. */
+function ReturnForm({ shipment, change }: { shipment: ShipmentRead; change: Change }) {
+  const { t } = useTranslation()
+  const startId = useId()
+  const endId = useId()
+  const [open, setOpen] = useState(false)
+  const [start, setStart] = useState('09:00')
+  const [end, setEnd] = useState('18:00')
+  if (!open) {
+    return (
+      <div>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm"
+          onClick={() => {
+            setOpen(true)
+          }}
+        >
+          {t('shipments.returns.open')}
+        </button>
+      </div>
+    )
+  }
+  const inOrder = start !== '' && end !== '' && start < end
+  return (
+    <form
+      className="flex w-full flex-col gap-2"
+      aria-label={t('shipments.returns.title')}
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!inOrder) return
+        change.mutate(() => requestReturn(shipment.id, { window_start: start, window_end: end }), {
+          onSuccess: () => {
+            setOpen(false)
+          },
+        })
+      }}
+    >
+      <p className="text-sm font-medium">{t('shipments.returns.title')}</p>
+      <p className="text-sm text-base-content/80">{t('shipments.returns.hint')}</p>
+      <div className="flex flex-wrap gap-2">
+        <label htmlFor={startId} className="flex flex-col text-sm">
+          {t('shipments.fields.windowStart')}
+          <input
+            id={startId}
+            type="time"
+            className="input input-sm"
+            value={start}
+            onChange={(event) => {
+              setStart(event.target.value)
+            }}
+          />
+        </label>
+        <label htmlFor={endId} className="flex flex-col text-sm">
+          {t('shipments.fields.windowEnd')}
+          <input
+            id={endId}
+            type="time"
+            className="input input-sm"
+            value={end}
+            onChange={(event) => {
+              setEnd(event.target.value)
+            }}
+          />
+        </label>
+      </div>
+      {inOrder ? null : (
+        <p className="text-sm text-error-readable">{t('validation.windowOrder')}</p>
+      )}
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          className="btn btn-primary btn-sm"
+          disabled={!inOrder || change.isPending}
+        >
+          {t('shipments.returns.submit')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          onClick={() => {
+            setOpen(false)
+          }}
+        >
+          {t('shipments.cancel')}
         </button>
       </div>
     </form>

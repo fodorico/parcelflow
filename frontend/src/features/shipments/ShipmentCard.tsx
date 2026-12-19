@@ -58,7 +58,14 @@ export function ShipmentCard({
               </p>
             ) : null}
           </div>
-          <StatusBadge status={shipment.status} />
+          <div className="flex flex-wrap gap-1">
+            {shipment.kind === 'pickup' ? (
+              <span className="badge badge-outline whitespace-nowrap">
+                {t(shipment.return_of_id ? 'shipments.kind.return' : 'shipments.kind.pickup')}
+              </span>
+            ) : null}
+            <StatusBadge status={shipment.status} />
+          </div>
         </div>
         {actions ? <div className="flex flex-wrap items-end gap-2">{actions}</div> : null}
         <div className="flex flex-wrap gap-1">
