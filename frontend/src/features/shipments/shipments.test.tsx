@@ -299,6 +299,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/privacy': Response.json({ retention_days: null, erasable_now: 0 }),
       'GET /api/shifts': Response.json([]),
       'GET /api/zones': Response.json([]),
       'GET /api/users': Response.json([
@@ -341,6 +342,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/privacy': Response.json({ retention_days: null, erasable_now: 0 }),
       'GET /api/shifts': Response.json([]),
       'GET /api/zones': () => Response.json(zones),
       'GET /api/users': Response.json([user({ id: 7, role: 'courier', full_name: 'Bruno Díaz' })]),
@@ -438,10 +440,38 @@ describe('shipments', () => {
     ).toBeInTheDocument()
   })
 
+  it('an admin keeps personal data 30 days and erases what is past it', async () => {
+    let privacy = { retention_days: null as number | null, erasable_now: 0 }
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/zones': Response.json([]),
+      'GET /api/shifts': Response.json([]),
+      'GET /api/privacy': () => Response.json(privacy),
+      'GET /api/users': Response.json([]),
+      'GET /api/shipments': Response.json([]),
+      'PUT /api/privacy': () => {
+        privacy = { retention_days: 30, erasable_now: 4 }
+        return Response.json(privacy)
+      },
+      'POST /api/privacy/erase': Response.json({ erased: 4 }),
+    })
+    renderApp('/admin')
+
+    await userEvent.type(await screen.findByLabelText('Days kept'), '30')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, 'PUT /api/privacy')).toEqual({ retention_days: 30 })
+    })
+    await userEvent.click(await screen.findByRole('button', { name: 'Erase now (4 shipments)' }))
+    expect(await screen.findByText('Erased the details of 4 shipments.')).toBeInTheDocument()
+  })
+
   it('an admin optimizes a courier route and sees how much shorter it is', async () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/privacy': Response.json({ retention_days: null, erasable_now: 0 }),
       'GET /api/shifts': Response.json([]),
       'GET /api/zones': Response.json([]),
       'GET /api/users': Response.json([user({ id: 7, role: 'courier', full_name: 'Bruno Díaz' })]),

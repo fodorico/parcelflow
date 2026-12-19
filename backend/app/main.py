@@ -7,7 +7,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.routing import APIRoute
 
-from app.api import auth, health, messages, routes, shifts, shipments, tracking, users, zones
+from app.api import (
+    auth,
+    health,
+    messages,
+    privacy,
+    routes,
+    shifts,
+    shipments,
+    tracking,
+    users,
+    zones,
+)
 from app.config import Settings, get_settings
 from app.db import create_engine, create_session_factory
 from app.demo import seed_demo_accounts
@@ -55,6 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(tracking.router)
     app.include_router(zones.router)
     app.include_router(shifts.router)
+    app.include_router(privacy.router)
     return app
 
 

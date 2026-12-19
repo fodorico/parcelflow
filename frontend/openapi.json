@@ -207,6 +207,19 @@
         "title": "DemoLoginCreate",
         "type": "object"
       },
+      "ErasureRead": {
+        "properties": {
+          "erased": {
+            "title": "Erased",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "erased"
+        ],
+        "title": "ErasureRead",
+        "type": "object"
+      },
       "ErrorRead": {
         "properties": {
           "detail": {
@@ -244,7 +257,8 @@
               "shift_open",
               "shift_not_found",
               "shift_closed",
-              "odometer_back"
+              "odometer_back",
+              "no_retention"
             ],
             "title": "Detail",
             "type": "string"
@@ -494,6 +508,55 @@
           "longitude"
         ],
         "title": "PointUpdate",
+        "type": "object"
+      },
+      "PrivacyRead": {
+        "description": "How long recipients' details are kept after a delivery, and how many could go now.",
+        "properties": {
+          "erasable_now": {
+            "title": "Erasable Now",
+            "type": "integer"
+          },
+          "retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Days"
+          }
+        },
+        "required": [
+          "retention_days",
+          "erasable_now"
+        ],
+        "title": "PrivacyRead",
+        "type": "object"
+      },
+      "PrivacyUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "retention_days": {
+            "anyOf": [
+              {
+                "maximum": 3650.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Days"
+          }
+        },
+        "required": [
+          "retention_days"
+        ],
+        "title": "PrivacyUpdate",
         "type": "object"
       },
       "RatingCreate": {
@@ -1311,6 +1374,18 @@
           "packages": {
             "title": "Packages",
             "type": "integer"
+          },
+          "personal_data_erased_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Personal Data Erased At"
           },
           "phone": {
             "anyOf": [
@@ -2422,6 +2497,175 @@
         "summary": "Health",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/privacy": {
+      "get": {
+        "description": "The admin's country: days its recipients' details are kept after delivery, and how many\ndelivered shipments are past that now.",
+        "operationId": "read_privacy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Read Privacy",
+        "tags": [
+          "privacy"
+        ]
+      },
+      "put": {
+        "description": "Sets how many days (1 to 3650) the details are kept after delivery; null keeps them.",
+        "operationId": "update_privacy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivacyUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivacyRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Privacy",
+        "tags": [
+          "privacy"
+        ]
+      }
+    },
+    "/api/privacy/erase": {
+      "post": {
+        "description": "Erases now the details of every delivered shipment of the country past its days. The same\nruns on a schedule with `python -m app.erase_personal_data`.",
+        "operationId": "erase_now",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Erase Now",
+        "tags": [
+          "privacy"
         ]
       }
     },

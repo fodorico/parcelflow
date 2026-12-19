@@ -26,6 +26,7 @@ import type {
   CourierCostsUpdate,
   DemoAccountRead,
   DemoLoginCreate,
+  ErasureRead,
   ErrorRead,
   HTTPValidationError,
   HealthRead,
@@ -38,6 +39,8 @@ import type {
   MessageCreate,
   MessageRead,
   PointUpdate,
+  PrivacyRead,
+  PrivacyUpdate,
   RatingCreate,
   RescheduleCreate,
   ReturnCreate,
@@ -950,6 +953,267 @@ export function useHealth<TData = Awaited<ReturnType<typeof health>>, TError = u
   }
 
   return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getReadPrivacyUrl = () => {
+  return `/api/privacy`
+}
+
+/**
+ * The admin's country: days its recipients' details are kept after delivery, and how many
+ * delivered shipments are past that now.
+ * @summary Read Privacy
+ */
+export const readPrivacy = async (
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<PrivacyRead> => {
+  return apiFetch<PrivacyRead>(getReadPrivacyUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getReadPrivacyQueryKey = () => {
+  return [`/api/privacy`] as const
+}
+
+export const getReadPrivacyQueryOptions = <
+  TData = Awaited<ReturnType<typeof readPrivacy>>,
+  TError = ErrorRead,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>>
+  request?: SecondParameter<typeof apiFetch>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getReadPrivacyQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof readPrivacy>>> = ({ signal }) =>
+    readPrivacy({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof readPrivacy>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ReadPrivacyQueryResult = NonNullable<Awaited<ReturnType<typeof readPrivacy>>>
+export type ReadPrivacyQueryError = ErrorRead
+
+export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, TError = ErrorRead>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readPrivacy>>,
+          TError,
+          Awaited<ReturnType<typeof readPrivacy>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, TError = ErrorRead>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof readPrivacy>>,
+          TError,
+          Awaited<ReturnType<typeof readPrivacy>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, TError = ErrorRead>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Read Privacy
+ */
+
+export function useReadPrivacy<TData = Awaited<ReturnType<typeof readPrivacy>>, TError = ErrorRead>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof readPrivacy>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getReadPrivacyQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getUpdatePrivacyUrl = () => {
+  return `/api/privacy`
+}
+
+/**
+ * Sets how many days (1 to 3650) the details are kept after delivery; null keeps them.
+ * @summary Update Privacy
+ */
+export const updatePrivacy = async (
+  privacyUpdate: PrivacyUpdate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<PrivacyRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<PrivacyRead>(getUpdatePrivacyUrl(), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(privacyUpdate),
+  })
+}
+
+export const getUpdatePrivacyMutationKey = () => ['updatePrivacy'] as const
+
+export const getUpdatePrivacyMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updatePrivacy>>,
+    TError,
+    UpdatePrivacyMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updatePrivacy>>,
+  TError,
+  UpdatePrivacyMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdatePrivacyMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updatePrivacy>>,
+    UpdatePrivacyMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return updatePrivacy(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdatePrivacyMutationResult = NonNullable<Awaited<ReturnType<typeof updatePrivacy>>>
+export type UpdatePrivacyMutationBody = PrivacyUpdate
+export type UpdatePrivacyMutationError = ErrorRead | HTTPValidationError
+export type UpdatePrivacyMutationVariables = { data: PrivacyUpdate }
+
+/**
+ * @summary Update Privacy
+ */
+export const useUpdatePrivacy = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updatePrivacy>>,
+      TError,
+      UpdatePrivacyMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updatePrivacy>>,
+  TError,
+  UpdatePrivacyMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdatePrivacyMutationOptions(options), queryClient)
+}
+
+export const getEraseNowUrl = () => {
+  return `/api/privacy/erase`
+}
+
+/**
+ * Erases now the details of every delivered shipment of the country past its days. The same
+ * runs on a schedule with `python -m app.erase_personal_data`.
+ * @summary Erase Now
+ */
+export const eraseNow = async (options?: Parameters<typeof apiFetch>[1]): Promise<ErasureRead> => {
+  return apiFetch<ErasureRead>(getEraseNowUrl(), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getEraseNowMutationKey = () => ['eraseNow'] as const
+
+export const getEraseNowMutationOptions = <TError = ErrorRead, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof eraseNow>>, TError, void, TContext>
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<Awaited<ReturnType<typeof eraseNow>>, TError, void, TContext> => {
+  const mutationKey = getEraseNowMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof eraseNow>>, void> = () => {
+    return eraseNow(requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type EraseNowMutationResult = NonNullable<Awaited<ReturnType<typeof eraseNow>>>
+
+export type EraseNowMutationError = ErrorRead
+
+/**
+ * @summary Erase Now
+ */
+export const useEraseNow = <TError = ErrorRead, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof eraseNow>>, TError, void, TContext>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof eraseNow>>, TError, void, TContext> => {
+  return useMutation(getEraseNowMutationOptions(options), queryClient)
 }
 
 export const getOptimizeRouteUrl = () => {

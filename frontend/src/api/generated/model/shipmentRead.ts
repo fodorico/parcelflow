@@ -33,6 +33,7 @@ export interface ShipmentRead {
   messages_from_others?: number
   notes: string | null
   packages: number
+  personal_data_erased_at?: string | null
   phone: string | null
   pin_required?: boolean
   price_minor: number | null

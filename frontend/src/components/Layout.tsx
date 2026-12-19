@@ -9,7 +9,7 @@ export function Layout() {
   const { t } = useTranslation()
   return (
     <div className="flex min-h-full flex-col bg-base-200">
-      <header className="navbar min-h-14 gap-2 border-b border-base-300 bg-base-100 px-4">
+      <header className="print:hidden navbar min-h-14 gap-2 border-b border-base-300 bg-base-100 px-4">
         <Link to="/" className="flex flex-1 items-center gap-2 text-lg font-semibold">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-content">
             <Package aria-hidden className="size-4" />

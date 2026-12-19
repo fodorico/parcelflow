@@ -200,6 +200,7 @@ export const es419: Translation = {
       given_other: 'Calificado con {{count}} estrellas de 5',
     },
     courier: {
+      print: 'Imprimir hoja de ruta',
       loaded: '{{loaded}} de {{total}} paquetes cargados en el vehículo',
       load: 'Marcar cargado',
       unload: 'Sacar del vehículo',
@@ -292,6 +293,16 @@ export const es419: Translation = {
     perHour: 'Costo por hora de {{name}}',
     perKm: 'Costo por km de {{name}}',
     saveCosts: 'Guardar costos',
+  },
+  privacy: {
+    title: 'Datos personales',
+    hint: 'Pasados esos días desde la entrega se borran el nombre, la dirección, el teléfono y las indicaciones de quien recibe, quién recibió, las fotos, las firmas y los mensajes. Quedan el código, el barrio, las fechas y los montos.',
+    days: 'Días que se guardan',
+    save: 'Guardar',
+    eraseNow_one: 'Borrar ahora ({{count}} envío)',
+    eraseNow_other: 'Borrar ahora ({{count}} envíos)',
+    erased_one: 'Se borraron los datos de {{count}} envío.',
+    erased_other: 'Se borraron los datos de {{count}} envíos.',
   },
   apiStatus: {
     checking: 'Verificando el servicio…',
@@ -387,6 +398,7 @@ export const es419: Translation = {
     shift_not_found: 'Esa jornada no existe o no es tuya. Recargá la página.',
     shift_closed: 'Esa jornada ya terminó.',
     odometer_back: 'El odómetro no puede marcar menos que al empezar. Revisá el número.',
+    no_retention: 'Primero elegí cuántos días se guardan los datos.',
     already_returning: 'Ya se pidió la devolución de este envío.',
     date_out_of_range: 'Elegí un día desde hoy hasta 60 días adelante.',
     adult_check_required: 'Confirmá que verificaste que quien recibe es mayor de edad.',
