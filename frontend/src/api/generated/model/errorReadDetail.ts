@@ -26,4 +26,6 @@ export const ErrorReadDetail = {
   proof_too_large: 'proof_too_large',
   proof_type: 'proof_type',
   message_id_taken: 'message_id_taken',
+  wrong_pin: 'wrong_pin',
+  not_delivered: 'not_delivered',
 } as const

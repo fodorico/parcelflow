@@ -36,6 +36,8 @@ ErrorCode = Literal[
     "proof_too_large",
     "proof_type",
     "message_id_taken",
+    "wrong_pin",
+    "not_delivered",
 ]
 
 
@@ -190,6 +192,8 @@ class CourierActionCreate(BaseModel):
     # When the courier did it, for a phone that sends it later; the server keeps it between the
     # shipment's previous event and now. Without it, the time it arrives.
     at: AwareDatetime | None = None
+    # Only on a delivery: the four digits the recipient gave, when the shipment has a PIN.
+    pin: Annotated[str, StringConstraints(pattern=r"^[0-9]{4}$")] | None = None
 
     @model_validator(mode="after")
     def _fields_match_action(self) -> Self:
@@ -199,6 +203,8 @@ class CourierActionCreate(BaseModel):
             raise ValueError("received_by is required on a delivery, and only there")
         if self.location is not None and self.action != "deliver":
             raise ValueError("location is only kept on a delivery")
+        if self.pin is not None and self.action != "deliver":
+            raise ValueError("pin is only checked on a delivery")
         return self
 
 
@@ -218,6 +224,13 @@ class ShipmentEventRead(BaseModel):
     accuracy_m: float | None
     has_photo: bool
     has_signature: bool
+
+
+class RatingCreate(BaseModel):
+    """The customer rates a delivered shipment; rating it again replaces the earlier rating."""
+
+    stars: int = Field(ge=1, le=5)
+    comment: Text500 | None = None
 
 
 class ShipmentRead(BaseModel):
@@ -244,6 +257,12 @@ class ShipmentRead(BaseModel):
     created_at: datetime
     # Oldest first.
     history: list[ShipmentEventRead]
+    # Only for its customer and the admins: the courier asks the recipient for it.
+    delivery_pin: str | None = None
+    # Whether the delivery needs the PIN; shipments made before PINs existed don't.
+    pin_required: bool = False
+    rating: int | None = None
+    rating_comment: str | None = None
     # The shipment's conversation, so a list can show which ones have news.
     message_count: int = 0
     messages_from_others: int = 0

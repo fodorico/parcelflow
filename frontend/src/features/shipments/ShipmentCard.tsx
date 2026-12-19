@@ -41,6 +41,12 @@ export function ShipmentCard({
               · {t('shipments.packages', { count: shipment.packages })}
             </p>
             {shipment.notes ? <p className="text-sm">{shipment.notes}</p> : null}
+            {shipment.rating != null ? (
+              <p className="text-sm">
+                {t('shipments.rating.given', { count: shipment.rating })}
+                {shipment.rating_comment ? ` · “${shipment.rating_comment}”` : ''}
+              </p>
+            ) : null}
           </div>
           <StatusBadge status={shipment.status} />
         </div>

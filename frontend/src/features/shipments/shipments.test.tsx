@@ -95,6 +95,65 @@ describe('shipments', () => {
     })
   })
 
+  it('a courier asks for the PIN when the shipment has one', async () => {
+    const id = crypto.randomUUID()
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shipments': Response.json([
+        shipment({ id, status: 'out_for_delivery', stop: 1, courier_id: 1, pin_required: true }),
+      ]),
+      [`POST /api/shipments/${id}/events`]: Response.json(shipment({ id, status: 'delivered' })),
+    })
+    renderApp('/courier')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delivered' }))
+    await userEvent.type(screen.getByLabelText('Received by'), 'Lucía')
+    const confirm = screen.getByRole('button', { name: 'Confirm delivery' })
+    expect(confirm).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('PIN from the recipient'), '48a21')
+    expect(screen.getByLabelText('PIN from the recipient')).toHaveValue('4821')
+    await userEvent.click(confirm)
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `POST /api/shipments/${id}/events`)).toMatchObject({
+        action: 'deliver',
+        received_by: 'Lucía',
+        pin: '4821',
+      })
+    })
+  })
+
+  it('a customer sees the PIN to pass on, and rates the delivery', async () => {
+    const waiting = shipment({ recipient: 'Pedro Gómez', status: 'assigned', delivery_pin: '0372' })
+    const delivered = shipment({ status: 'delivered' })
+    let list = [waiting, delivered]
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': () => Response.json(list),
+      [`POST /api/shipments/${delivered.id}/rating`]: () => {
+        list = [waiting, { ...delivered, rating: 4, rating_comment: 'Muy bien' }]
+        return Response.json(list[1])
+      },
+    })
+    renderApp('/app')
+
+    expect(await screen.findByText('0372')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '4 stars' }))
+    await userEvent.type(screen.getByLabelText('Comment (optional)'), 'Muy bien')
+    await userEvent.click(screen.getByRole('button', { name: 'Save rating' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `POST /api/shipments/${delivered.id}/rating`)).toEqual({
+        stars: 4,
+        comment: 'Muy bien',
+      })
+    })
+    expect(await screen.findByText(/Rated 4 stars out of 5/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change rating' })).toBeInTheDocument()
+  })
+
   it('a courier says why a stop failed', async () => {
     const id = crypto.randomUUID()
     const fetchMock = mockFetch({

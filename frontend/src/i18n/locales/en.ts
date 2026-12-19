@@ -123,6 +123,18 @@ export const en = {
     customer: {
       title: 'Your shipments',
       empty: "You haven't sent anything yet.",
+      pin: 'Delivery PIN:',
+      pinHint: 'give it to whoever receives the package; the courier asks for it.',
+    },
+    rating: {
+      question: 'How was the delivery?',
+      stars_one: '{{count}} star',
+      stars_other: '{{count}} stars',
+      comment: 'Comment (optional)',
+      save: 'Save rating',
+      change: 'Change rating',
+      given_one: 'Rated {{count}} star out of 5',
+      given_other: 'Rated {{count}} stars out of 5',
     },
     courier: {
       title: "Today's route",
@@ -136,6 +148,7 @@ export const en = {
       retry: 'Try again',
       undo: 'Undo',
       receivedBy: 'Received by',
+      pin: 'PIN from the recipient',
       photo: 'Photo (optional)',
       confirmDelivery: 'Confirm delivery',
       reason: 'Reason',
@@ -244,6 +257,8 @@ export const en = {
     proof_too_large: 'The file is too large: up to 5 MB.',
     proof_type: 'Only JPEG or PNG images can be attached.',
     message_id_taken: 'That message was already sent. Reload the page to see it.',
+    wrong_pin: "That PIN doesn't match. Ask the recipient for the 4 digits the sender gave them.",
+    not_delivered: 'You can rate a shipment once it has been delivered.',
     invalidData: 'Some fields are not valid. Check them and try again.',
   },
 }

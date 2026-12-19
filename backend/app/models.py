@@ -122,6 +122,7 @@ class Shipment(Base):
         CheckConstraint("packages >= 1", name="packages_positive"),
         CheckConstraint("stop IS NULL OR stop >= 1", name="stop_positive"),
         CheckConstraint("window_end >= window_start", name="window_in_order"),
+        CheckConstraint("rating IS NULL OR rating BETWEEN 1 AND 5", name="rating_in_range"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
@@ -145,6 +146,12 @@ class Shipment(Base):
     currency: Mapped[CurrencyCode] = mapped_column(_enum(CurrencyCode, 3))
     status: Mapped[ShipmentStatus] = mapped_column(_enum(ShipmentStatus, 24), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Four digits the customer passes to whoever receives the package; the courier asks for them
+    # to close the delivery. None on shipments created before PINs existed, which don't ask.
+    delivery_pin: Mapped[str | None] = mapped_column(String(4))
+    # How the customer rated the delivery, 1 to 5, with an optional comment; None until rated.
+    rating: Mapped[int | None]
+    rating_comment: Mapped[str | None] = mapped_column(String(500))
 
 
 class ShipmentEvent(Base):
