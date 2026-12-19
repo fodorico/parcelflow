@@ -793,3 +793,36 @@ async def test_a_delivery_for_adults_needs_the_courier_to_check_their_age(
         headers=w.h["customer"],
     )
     assert response.status_code == 422
+
+
+async def test_a_store_imports_its_orders_all_or_none(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    rows = [ORDER | {"recipient": f"Cliente {n}"} for n in range(3)]
+    created = await client.post(
+        "/api/shipments/import", json={"shipments": rows}, headers=w.h["customer"]
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert [s["recipient"] for s in body] == ["Cliente 0", "Cliente 1", "Cliente 2"]
+    assert len({s["tracking_code"] for s in body}) == 3
+    assert all(s["status"] == "created" and s["history"][0]["status"] == "created" for s in body)
+
+    # One bad row and nothing is made.
+    bad = [*rows, ORDER | {"recipient": ""}]
+    refused = await client.post(
+        "/api/shipments/import", json={"shipments": bad}, headers=w.h["customer"]
+    )
+    assert refused.status_code == 422
+    mine = await client.get("/api/shipments", headers=w.h["customer"])
+    assert len(mine.json()) == 3
+    taken = await client.post(
+        "/api/shipments/import",
+        json={"shipments": [ORDER | {"id": body[0]["id"]}]},
+        headers=w.h["customer"],
+    )
+    assert taken.json()["detail"] == "shipment_id_taken"
+    assert (
+        await client.post("/api/shipments/import", json={"shipments": rows}, headers=w.h["admin"])
+    ).status_code == 403

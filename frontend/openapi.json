@@ -1208,6 +1208,26 @@
         "title": "ShipmentEventRead",
         "type": "object"
       },
+      "ShipmentImport": {
+        "additionalProperties": false,
+        "description": "Several shipments at once, as an online store exports its orders: all or none are made.",
+        "properties": {
+          "shipments": {
+            "items": {
+              "$ref": "#/components/schemas/ShipmentCreate"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "title": "Shipments",
+            "type": "array"
+          }
+        },
+        "required": [
+          "shipments"
+        ],
+        "title": "ShipmentImport",
+        "type": "object"
+      },
       "ShipmentKind": {
         "description": "What the courier does at the stop: hand the package over, or collect it to bring it back.",
         "enum": [
@@ -3300,6 +3320,87 @@
           }
         ],
         "summary": "Create Shipment",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/import": {
+      "post": {
+        "description": "A store sends up to 500 shipments at once, e.g. from a spreadsheet of its orders. Either\nall are made or none: a bad row fails the whole import (422, with the row in the error), and\nan id already used refuses it (409).",
+        "operationId": "import_shipments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipmentImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShipmentRead"
+                  },
+                  "title": "Response Import Shipments",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Import Shipments",
         "tags": [
           "shipments"
         ]
