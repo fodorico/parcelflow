@@ -87,6 +87,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shifts': Response.json([]),
       'GET /api/shipments': Response.json([
         shipment({ id, status: 'out_for_delivery', stop: 1, courier_id: 1, cod_minor: 1_250_000 }),
       ]),
@@ -129,6 +130,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'courier', full_name: 'Bruno Díaz' })),
+      'GET /api/shifts': Response.json([]),
       'GET /api/shipments': Response.json([
         shipment({ id, status: 'out_for_delivery', stop: 1, courier_id: 1 }),
       ]),
@@ -156,6 +158,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shifts': Response.json([]),
       'GET /api/shipments': Response.json([
         shipment({ id, status: 'out_for_delivery', stop: 1, courier_id: 1, pin_required: true }),
       ]),
@@ -271,6 +274,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shifts': Response.json([]),
       'GET /api/shipments': Response.json([
         shipment({ id, status: 'out_for_delivery', stop: 1, courier_id: 1 }),
       ]),
@@ -295,6 +299,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/shifts': Response.json([]),
       'GET /api/zones': Response.json([]),
       'GET /api/users': Response.json([
         user({ id: 7, role: 'courier', full_name: 'Bruno Díaz', capacity: 20 }),
@@ -336,6 +341,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/shifts': Response.json([]),
       'GET /api/zones': () => Response.json(zones),
       'GET /api/users': Response.json([user({ id: 7, role: 'courier', full_name: 'Bruno Díaz' })]),
       'GET /api/shipments': Response.json([shipment({ status: 'in_warehouse' })]),
@@ -376,10 +382,67 @@ describe('shipments', () => {
     ).toBeInTheDocument()
   })
 
+  it('a courier starts and ends their shift with the odometer', async () => {
+    const shift = {
+      id: 'f0000000-0000-4000-8000-000000000001',
+      courier_id: 1,
+      courier_name: 'Bruno Díaz',
+      started_at: '2026-12-19T11:00:00Z',
+      ended_at: null,
+      start_km: 1000,
+      end_km: null,
+      minutes: 380,
+      km: null,
+      delivered: 12,
+      failed: 1,
+      currency: 'ARS',
+      cost_minor: null,
+      cost_per_delivery_minor: null,
+    }
+    let shifts: unknown[] = []
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shifts': () => Response.json(shifts),
+      'GET /api/shipments': Response.json([]),
+      'POST /api/shifts': () => {
+        shifts = [shift]
+        return Response.json(shift, { status: 201 })
+      },
+      [`POST /api/shifts/${shift.id}/end`]: () => {
+        const ended = {
+          ...shift,
+          ended_at: '2026-12-19T17:20:00Z',
+          end_km: 1042,
+          km: 42,
+          cost_minor: 630000,
+          cost_per_delivery_minor: 52500,
+        }
+        shifts = [ended]
+        return Response.json(ended)
+      },
+    })
+    renderApp('/courier')
+
+    await userEvent.type(await screen.findByLabelText('Odometer kilometers (optional)'), '1000')
+    await userEvent.click(screen.getByRole('button', { name: 'Start shift' }))
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, 'POST /api/shifts')).toMatchObject({ odometer_km: 1000 })
+    })
+    expect(await screen.findByText('Ongoing: 6 h 20 min · 12 deliveries')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Odometer kilometers (optional)'), '1042')
+    await userEvent.click(screen.getByRole('button', { name: 'End shift' }))
+    expect(
+      await screen.findByText(/Ended: 6 h 20 min · 42 km · 12 deliveries · .*525.* per delivery/),
+    ).toBeInTheDocument()
+  })
+
   it('an admin optimizes a courier route and sees how much shorter it is', async () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'admin' })),
+      'GET /api/shifts': Response.json([]),
       'GET /api/zones': Response.json([]),
       'GET /api/users': Response.json([user({ id: 7, role: 'courier', full_name: 'Bruno Díaz' })]),
       'GET /api/shipments': Response.json([
@@ -410,6 +473,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shifts': Response.json([]),
       'GET /api/shipments': Response.json([
         shipment({ id, status: 'assigned', stop: 1 }),
         shipment({
@@ -562,6 +626,7 @@ describe('shipments', () => {
     const fetchMock = mockFetch({
       ...health,
       'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shifts': Response.json([]),
       'GET /api/shipments': Response.json([
         shipment({ id, status: 'out_for_delivery', requires_adult: true, urgent: true }),
       ]),

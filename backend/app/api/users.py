@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.auth import AdminUser, DbSession
 from app.models import Role, User
-from app.schemas import ErrorRead, UserCreate, UserRead
+from app.schemas import CourierCostsUpdate, ErrorRead, UserCreate, UserRead
 from app.security import hash_password
 
 router = APIRouter(
@@ -36,6 +36,8 @@ async def create_user(body: UserCreate, _: AdminUser, db: DbSession) -> UserRead
         vehicle=body.vehicle,
         plate=body.plate,
         capacity=body.capacity,
+        cost_per_hour_minor=body.cost_per_hour_minor,
+        cost_per_km_minor=body.cost_per_km_minor,
     )
     db.add(user)
     try:
@@ -44,3 +46,22 @@ async def create_user(body: UserCreate, _: AdminUser, db: DbSession) -> UserRead
         await db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "email_taken") from None
     return UserRead.model_validate(user)
+
+
+@router.put("/{user_id}/costs", responses={404: {"model": ErrorRead}})
+async def set_courier_costs(
+    user_id: int, body: CourierCostsUpdate, admin: AdminUser, db: DbSession
+) -> UserRead:
+    """What an hour of a courier's work and a kilometer driven cost, to work out the cost of each
+    delivery of their shifts (admins of the courier's country only)."""
+    courier = await db.get(User, user_id, with_for_update=True)
+    if (
+        courier is None
+        or courier.role != Role.COURIER
+        or courier.country_code != admin.country_code
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "courier_not_found")
+    courier.cost_per_hour_minor = body.cost_per_hour_minor
+    courier.cost_per_km_minor = body.cost_per_km_minor
+    await db.commit()
+    return UserRead.model_validate(courier)

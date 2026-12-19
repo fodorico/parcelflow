@@ -11,6 +11,8 @@ import type { Vehicle } from './vehicle'
 
 export interface UserRead {
   capacity: number | null
+  cost_per_hour_minor?: number | null
+  cost_per_km_minor?: number | null
   country_code: CountryCode
   created_at: string
   email: string

@@ -122,6 +122,44 @@
         "title": "CourierActionCreate",
         "type": "object"
       },
+      "CourierCostsUpdate": {
+        "additionalProperties": false,
+        "description": "What an hour of a courier's work and a kilometer driven cost, in minor units; null clears.",
+        "properties": {
+          "cost_per_hour_minor": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Hour Minor"
+          },
+          "cost_per_km_minor": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Km Minor"
+          }
+        },
+        "required": [
+          "cost_per_hour_minor",
+          "cost_per_km_minor"
+        ],
+        "title": "CourierCostsUpdate",
+        "type": "object"
+      },
       "CurrencyCode": {
         "description": "ISO 4217 codes.",
         "enum": [
@@ -202,7 +240,11 @@
               "adult_check_required",
               "zone_not_found",
               "zone_name_taken",
-              "district_taken"
+              "district_taken",
+              "shift_open",
+              "shift_not_found",
+              "shift_closed",
+              "odometer_back"
             ],
             "title": "Detail",
             "type": "string"
@@ -654,6 +696,178 @@
           "unlocated"
         ],
         "title": "RouteOptimizationRead",
+        "type": "object"
+      },
+      "ShiftEnd": {
+        "additionalProperties": false,
+        "properties": {
+          "odometer_km": {
+            "anyOf": [
+              {
+                "maximum": 9999999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odometer Km"
+          }
+        },
+        "title": "ShiftEnd",
+        "type": "object"
+      },
+      "ShiftRead": {
+        "description": "A courier's working day and what it came to. `km` needs both odometer readings; the costs\nneed the courier's rates, and per delivery at least one delivery.",
+        "properties": {
+          "cost_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Minor"
+          },
+          "cost_per_delivery_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Delivery Minor"
+          },
+          "courier_id": {
+            "title": "Courier Id",
+            "type": "integer"
+          },
+          "courier_name": {
+            "title": "Courier Name",
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/CurrencyCode"
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "end_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Km"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "integer"
+          },
+          "start_km": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Km"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "courier_id",
+          "courier_name",
+          "started_at",
+          "ended_at",
+          "start_km",
+          "end_km",
+          "minutes",
+          "km",
+          "delivered",
+          "failed",
+          "currency",
+          "cost_minor",
+          "cost_per_delivery_minor"
+        ],
+        "title": "ShiftRead",
+        "type": "object"
+      },
+      "ShiftStart": {
+        "additionalProperties": false,
+        "description": "A courier starts their day; the odometer is optional.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "odometer_km": {
+            "anyOf": [
+              {
+                "maximum": 9999999.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odometer Km"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "ShiftStart",
         "type": "object"
       },
       "ShipmentCreate": {
@@ -1472,6 +1686,32 @@
             ],
             "title": "Capacity"
           },
+          "cost_per_hour_minor": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Hour Minor"
+          },
+          "cost_per_km_minor": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Km Minor"
+          },
           "country_code": {
             "$ref": "#/components/schemas/CountryCode"
           },
@@ -1545,6 +1785,28 @@
               }
             ],
             "title": "Capacity"
+          },
+          "cost_per_hour_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Hour Minor"
+          },
+          "cost_per_km_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Km Minor"
           },
           "country_code": {
             "$ref": "#/components/schemas/CountryCode"
@@ -2247,6 +2509,260 @@
         "summary": "Optimize Route",
         "tags": [
           "routes"
+        ]
+      }
+    },
+    "/api/shifts": {
+      "get": {
+        "description": "The shifts started on a day (today where the caller is, if not given): a courier's own,\nor every courier's of the admin's country. Customers have none.",
+        "operationId": "list_shifts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "day",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ShiftRead"
+                  },
+                  "title": "Response List Shifts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Shifts",
+        "tags": [
+          "shifts"
+        ]
+      },
+      "post": {
+        "description": "The courier starts their day. Sending the same start again returns it; starting while\nanother is open is refused, so the day ends before the next one starts.",
+        "operationId": "start_shift",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftStart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Shift",
+        "tags": [
+          "shifts"
+        ]
+      }
+    },
+    "/api/shifts/{shift_id}/end": {
+      "post": {
+        "description": "The courier ends their day, with the odometer if they note it; it can't read less than\nat the start.",
+        "operationId": "end_shift",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shift_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shift Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftEnd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "End Shift",
+        "tags": [
+          "shifts"
         ]
       }
     },
@@ -4295,6 +4811,94 @@
           }
         ],
         "summary": "Create User",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/api/users/{user_id}/costs": {
+      "put": {
+        "description": "What an hour of a courier's work and a kilometer driven cost, to work out the cost of each\ndelivery of their shifts (admins of the courier's country only).",
+        "operationId": "set_courier_costs",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CourierCostsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Courier Costs",
         "tags": [
           "users"
         ]

@@ -23,12 +23,14 @@ import type {
 import type {
   AssignmentCreate,
   CourierActionCreate,
+  CourierCostsUpdate,
   DemoAccountRead,
   DemoLoginCreate,
   ErrorRead,
   HTTPValidationError,
   HealthRead,
   InstructionsUpdate,
+  ListShiftsParams,
   ListShipmentsParams,
   ListUsersParams,
   LoadUpdate,
@@ -41,6 +43,9 @@ import type {
   ReturnCreate,
   RouteOptimizationCreate,
   RouteOptimizationRead,
+  ShiftEnd,
+  ShiftRead,
+  ShiftStart,
   ShipmentCreate,
   ShipmentRead,
   SignupCreate,
@@ -1053,6 +1058,349 @@ export const useOptimizeRoute = <TError = ErrorRead | HTTPValidationError, TCont
   TContext
 > => {
   return useMutation(getOptimizeRouteMutationOptions(options), queryClient)
+}
+
+export const getListShiftsUrl = (params?: ListShiftsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0 ? `/api/shifts?${stringifiedParams}` : `/api/shifts`
+}
+
+/**
+ * The shifts started on a day (today where the caller is, if not given): a courier's own,
+ * or every courier's of the admin's country. Customers have none.
+ * @summary List Shifts
+ */
+export const listShifts = async (
+  params?: ListShiftsParams,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShiftRead[]> => {
+  return apiFetch<ShiftRead[]>(getListShiftsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListShiftsQueryKey = (params?: ListShiftsParams) => {
+  return [`/api/shifts`, ...(params ? [params] : [])] as const
+}
+
+export const getListShiftsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listShifts>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShiftsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShifts>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListShiftsQueryKey(params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listShifts>>> = ({ signal }) =>
+    listShifts(params, { signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listShifts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListShiftsQueryResult = NonNullable<Awaited<ReturnType<typeof listShifts>>>
+export type ListShiftsQueryError = ErrorRead | HTTPValidationError
+
+export function useListShifts<
+  TData = Awaited<ReturnType<typeof listShifts>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params: undefined | ListShiftsParams,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShifts>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShifts>>,
+          TError,
+          Awaited<ReturnType<typeof listShifts>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListShifts<
+  TData = Awaited<ReturnType<typeof listShifts>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShiftsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShifts>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listShifts>>,
+          TError,
+          Awaited<ReturnType<typeof listShifts>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListShifts<
+  TData = Awaited<ReturnType<typeof listShifts>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShiftsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShifts>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary List Shifts
+ */
+
+export function useListShifts<
+  TData = Awaited<ReturnType<typeof listShifts>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  params?: ListShiftsParams,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof listShifts>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getListShiftsQueryOptions(params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getStartShiftUrl = () => {
+  return `/api/shifts`
+}
+
+/**
+ * The courier starts their day. Sending the same start again returns it; starting while
+ * another is open is refused, so the day ends before the next one starts.
+ * @summary Start Shift
+ */
+export const startShift = async (
+  shiftStart: ShiftStart,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShiftRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShiftRead>(getStartShiftUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shiftStart),
+  })
+}
+
+export const getStartShiftMutationKey = () => ['startShift'] as const
+
+export const getStartShiftMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startShift>>,
+    TError,
+    StartShiftMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startShift>>,
+  TError,
+  StartShiftMutationVariables,
+  TContext
+> => {
+  const mutationKey = getStartShiftMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startShift>>,
+    StartShiftMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return startShift(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type StartShiftMutationResult = NonNullable<Awaited<ReturnType<typeof startShift>>>
+export type StartShiftMutationBody = ShiftStart
+export type StartShiftMutationError = ErrorRead | HTTPValidationError
+export type StartShiftMutationVariables = { data: ShiftStart }
+
+/**
+ * @summary Start Shift
+ */
+export const useStartShift = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof startShift>>,
+      TError,
+      StartShiftMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof startShift>>,
+  TError,
+  StartShiftMutationVariables,
+  TContext
+> => {
+  return useMutation(getStartShiftMutationOptions(options), queryClient)
+}
+
+export const getEndShiftUrl = (shiftId: string) => {
+  return `/api/shifts/${shiftId}/end`
+}
+
+/**
+ * The courier ends their day, with the odometer if they note it; it can't read less than
+ * at the start.
+ * @summary End Shift
+ */
+export const endShift = async (
+  shiftId: string,
+  shiftEnd: ShiftEnd,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShiftRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShiftRead>(getEndShiftUrl(shiftId), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shiftEnd),
+  })
+}
+
+export const getEndShiftMutationKey = () => ['endShift'] as const
+
+export const getEndShiftMutationOptions = <TError = ErrorRead, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof endShift>>,
+    TError,
+    EndShiftMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof endShift>>,
+  TError,
+  EndShiftMutationVariables,
+  TContext
+> => {
+  const mutationKey = getEndShiftMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof endShift>>,
+    EndShiftMutationVariables
+  > = (props) => {
+    const { shiftId, data } = props ?? {}
+
+    return endShift(shiftId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type EndShiftMutationResult = NonNullable<Awaited<ReturnType<typeof endShift>>>
+export type EndShiftMutationBody = ShiftEnd
+export type EndShiftMutationError = ErrorRead
+export type EndShiftMutationVariables = { shiftId: string; data: ShiftEnd }
+
+/**
+ * @summary End Shift
+ */
+export const useEndShift = <TError = ErrorRead, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof endShift>>,
+      TError,
+      EndShiftMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof endShift>>,
+  TError,
+  EndShiftMutationVariables,
+  TContext
+> => {
+  return useMutation(getEndShiftMutationOptions(options), queryClient)
 }
 
 export const getListShipmentsUrl = (params?: ListShipmentsParams) => {
@@ -3510,6 +3858,113 @@ export const useCreateUser = <TError = ErrorRead | HTTPValidationError, TContext
   TContext
 > => {
   return useMutation(getCreateUserMutationOptions(options), queryClient)
+}
+
+export const getSetCourierCostsUrl = (userId: number) => {
+  return `/api/users/${userId}/costs`
+}
+
+/**
+ * What an hour of a courier's work and a kilometer driven cost, to work out the cost of each
+ * delivery of their shifts (admins of the courier's country only).
+ * @summary Set Courier Costs
+ */
+export const setCourierCosts = async (
+  userId: number,
+  courierCostsUpdate: CourierCostsUpdate,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<UserRead> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<UserRead>(getSetCourierCostsUrl(userId), {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(courierCostsUpdate),
+  })
+}
+
+export const getSetCourierCostsMutationKey = () => ['setCourierCosts'] as const
+
+export const getSetCourierCostsMutationOptions = <
+  TError = ErrorRead | HTTPValidationError,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setCourierCosts>>,
+    TError,
+    SetCourierCostsMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setCourierCosts>>,
+  TError,
+  SetCourierCostsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetCourierCostsMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setCourierCosts>>,
+    SetCourierCostsMutationVariables
+  > = (props) => {
+    const { userId, data } = props ?? {}
+
+    return setCourierCosts(userId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type SetCourierCostsMutationResult = NonNullable<Awaited<ReturnType<typeof setCourierCosts>>>
+export type SetCourierCostsMutationBody = CourierCostsUpdate
+export type SetCourierCostsMutationError = ErrorRead | HTTPValidationError
+export type SetCourierCostsMutationVariables = { userId: number; data: CourierCostsUpdate }
+
+/**
+ * @summary Set Courier Costs
+ */
+export const useSetCourierCosts = <TError = ErrorRead | HTTPValidationError, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof setCourierCosts>>,
+      TError,
+      SetCourierCostsMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof setCourierCosts>>,
+  TError,
+  SetCourierCostsMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetCourierCostsMutationOptions(options), queryClient)
 }
 
 export const getListZonesUrl = () => {

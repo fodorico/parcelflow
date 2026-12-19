@@ -38,4 +38,8 @@ export const ErrorReadDetail = {
   zone_not_found: 'zone_not_found',
   zone_name_taken: 'zone_name_taken',
   district_taken: 'district_taken',
+  shift_open: 'shift_open',
+  shift_not_found: 'shift_not_found',
+  shift_closed: 'shift_closed',
+  odometer_back: 'odometer_back',
 } as const
