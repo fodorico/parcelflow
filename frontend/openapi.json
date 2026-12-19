@@ -64,6 +64,16 @@
               }
             ]
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pin": {
             "anyOf": [
               {
@@ -178,7 +188,9 @@
               "message_id_taken",
               "wrong_pin",
               "not_delivered",
-              "cannot_reschedule"
+              "cannot_reschedule",
+              "payment_required",
+              "not_on_route"
             ],
             "title": "Detail",
             "type": "string"
@@ -384,6 +396,15 @@
         "title": "MessageRead",
         "type": "object"
       },
+      "PaymentMethod": {
+        "description": "How the courier collected a cash-on-delivery amount.",
+        "enum": [
+          "cash",
+          "transfer"
+        ],
+        "title": "PaymentMethod",
+        "type": "string"
+      },
       "RatingCreate": {
         "description": "The customer rates a delivered shipment; rating it again replaces the earlier rating.",
         "properties": {
@@ -470,6 +491,19 @@
             "minLength": 1,
             "title": "City",
             "type": "string"
+          },
+          "cod_minor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cod Minor"
           },
           "district": {
             "maxLength": 120,
@@ -617,6 +651,16 @@
             ],
             "title": "Longitude"
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "position": {
             "title": "Position",
             "type": "integer"
@@ -673,6 +717,17 @@
           "city": {
             "title": "City",
             "type": "string"
+          },
+          "cod_minor": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cod Minor"
           },
           "country_code": {
             "$ref": "#/components/schemas/CountryCode"
@@ -835,6 +890,17 @@
             "title": "Tracking Code",
             "type": "string"
           },
+          "vehicle_slot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Slot"
+          },
           "window_end": {
             "format": "time",
             "title": "Window End",
@@ -919,6 +985,26 @@
           "language"
         ],
         "title": "SignupCreate",
+        "type": "object"
+      },
+      "SlotUpdate": {
+        "description": "Where the courier put the package in the vehicle; null clears it.",
+        "properties": {
+          "vehicle_slot": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Slot"
+          }
+        },
+        "title": "SlotUpdate",
         "type": "object"
       },
       "TokenRead": {
@@ -2966,6 +3052,105 @@
           }
         ],
         "summary": "Return Shipment",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/{shipment_id}/slot": {
+      "put": {
+        "description": "The courier notes where the package is in their vehicle, while it's on board.",
+        "operationId": "update_vehicle_slot",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shipment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SlotUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Vehicle Slot",
         "tags": [
           "shipments"
         ]

@@ -102,6 +102,12 @@ export const es419: Translation = {
     receivedBy: 'Lo recibió {{name}}',
     proofPhoto: 'Foto de la entrega',
     visitPhoto: 'Foto de la visita',
+    cod: 'Cobrar al entregar: {{amount}}',
+    slot: 'En la camioneta: {{slot}}',
+    payment: {
+      cash: 'Efectivo',
+      transfer: 'Transferencia',
+    },
     proofSignature: 'Firma de quien recibió',
     proofMissing: 'No se pudo cargar este archivo. Recargá la página para probar de nuevo.',
     window: 'de {{start}} a {{end}}',
@@ -118,6 +124,7 @@ export const es419: Translation = {
       windowStart: 'Entregar desde',
       windowEnd: 'Entregar hasta',
       notes: 'Notas (opcional)',
+      cod: 'Cobrar al entregar (opcional)',
     },
     new: {
       open: 'Nuevo envío',
@@ -174,12 +181,15 @@ export const es419: Translation = {
       confirmDelivery: 'Confirmar entrega',
       reason: 'Motivo',
       confirmFailure: 'Confirmar',
+      payment: '¿Cómo pagó?',
+      paymentPick: 'Elegí',
     },
     admin: {
       title: 'Envíos',
       fleet: 'Flota',
       noCouriers: 'Todavía no hay repartidores activos en tu país.',
       load: '{{load}} de {{capacity}} bultos a bordo',
+      collected: 'Cobró {{cash}} en efectivo y {{transfer}} por transferencia',
       loadNoLimit_one: '{{count}} bulto a bordo',
       loadNoLimit_other: '{{count}} bultos a bordo',
       empty: 'No hay nada acá por ahora.',
@@ -248,6 +258,7 @@ export const es419: Translation = {
     tooLong: 'Demasiado largo.',
     packages: 'Entre 1 y 99.',
     windowOrder: 'Tiene que ser después del inicio.',
+    amount: 'Un monto mayor que cero, como 12500 o 12500,50.',
   },
   errors: {
     tooManyRequests: 'Demasiadas solicitudes. Esperá un momento y volvé a intentar.',
@@ -281,6 +292,9 @@ export const es419: Translation = {
     message_id_taken: 'Ese mensaje ya se envió. Recargá la página para verlo.',
     wrong_pin: 'Ese PIN no coincide. Pedile a quien recibe los 4 dígitos que le pasó quien envía.',
     not_delivered: 'Podés calificar un envío una vez que se entregó.',
+    payment_required:
+      'Este envío se cobra al entregar: elegí si pagó en efectivo o por transferencia.',
+    not_on_route: 'Ese envío ya no está en tu camioneta.',
     cannot_reschedule:
       'Este envío ya no se puede reprogramar: lo rechazaron o ya hubo 3 visitas. Escribile al depósito por los mensajes.',
     invalidData: 'Algunos campos no son válidos. Revisalos y volvé a intentar.',

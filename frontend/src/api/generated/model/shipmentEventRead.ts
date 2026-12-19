@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FailureReason } from './failureReason'
+import type { PaymentMethod } from './paymentMethod'
 import type { Role } from './role'
 import type { ShipmentStatus } from './shipmentStatus'
 
@@ -18,6 +19,7 @@ export interface ShipmentEventRead {
   id: string
   latitude: number | null
   longitude: number | null
+  payment_method?: PaymentMethod | null
   position: number
   reason: FailureReason | null
   received_by: string | null

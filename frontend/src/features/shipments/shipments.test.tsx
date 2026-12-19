@@ -50,6 +50,62 @@ describe('shipments', () => {
       window_start: '09:00',
       window_end: '18:00',
       phone: null,
+      cod_minor: null,
+    })
+  })
+
+  it('a customer asks the courier to collect on delivery', async () => {
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user()),
+      'GET /api/shipments': Response.json([]),
+      'POST /api/shipments': Response.json(shipment(), { status: 201 }),
+    })
+    renderApp('/app')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'New shipment' }))
+    await userEvent.type(screen.getByLabelText('Recipient'), 'Pedro Gómez')
+    await userEvent.type(screen.getByLabelText('Address'), 'Av. Santa Fe 900')
+    await userEvent.type(screen.getByLabelText('District'), 'Retiro')
+    await userEvent.type(screen.getByLabelText('City'), 'Ciudad de Buenos Aires')
+    await userEvent.type(screen.getByLabelText('Collect on delivery (optional)'), '0')
+    await userEvent.click(screen.getByRole('button', { name: 'Create shipment' }))
+    expect(
+      await screen.findByText('An amount above zero, like 12500 or 12500.50.'),
+    ).toBeInTheDocument()
+
+    await userEvent.clear(screen.getByLabelText('Collect on delivery (optional)'))
+    await userEvent.type(screen.getByLabelText('Collect on delivery (optional)'), '12500,5')
+    await userEvent.click(screen.getByRole('button', { name: 'Create shipment' }))
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, 'POST /api/shipments')).toMatchObject({ cod_minor: 1_250_050 })
+    })
+  })
+
+  it('a courier says how a cash-on-delivery shipment was paid', async () => {
+    const id = crypto.randomUUID()
+    const fetchMock = mockFetch({
+      ...health,
+      'GET /api/auth/me': Response.json(user({ role: 'courier' })),
+      'GET /api/shipments': Response.json([
+        shipment({ id, status: 'out_for_delivery', stop: 1, courier_id: 1, cod_minor: 1_250_000 }),
+      ]),
+      [`POST /api/shipments/${id}/events`]: Response.json(shipment({ id, status: 'delivered' })),
+    })
+    renderApp('/courier')
+
+    expect(await screen.findByText(/Collect on delivery: ARS/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Delivered' }))
+    await userEvent.type(screen.getByLabelText('Received by'), 'Lucía')
+    expect(screen.getByRole('button', { name: 'Confirm delivery' })).toBeDisabled()
+    await userEvent.selectOptions(screen.getByLabelText('How did they pay?'), 'cash')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm delivery' }))
+
+    await vi.waitFor(() => {
+      expect(bodyOf(fetchMock, `POST /api/shipments/${id}/events`)).toMatchObject({
+        action: 'deliver',
+        payment_method: 'cash',
+      })
     })
   })
 

@@ -102,6 +102,13 @@ class ShipmentStatus(StrEnum):
     FAILED = "failed"
 
 
+class PaymentMethod(StrEnum):
+    """How the courier collected a cash-on-delivery amount."""
+
+    CASH = "cash"
+    TRANSFER = "transfer"
+
+
 class FailureReason(StrEnum):
     NOBODY_HOME = "nobody_home"
     WRONG_ADDRESS = "wrong_address"
@@ -123,6 +130,7 @@ class Shipment(Base):
         CheckConstraint("stop IS NULL OR stop >= 1", name="stop_positive"),
         CheckConstraint("window_end >= window_start", name="window_in_order"),
         CheckConstraint("rating IS NULL OR rating BETWEEN 1 AND 5", name="rating_in_range"),
+        CheckConstraint("cod_minor IS NULL OR cod_minor > 0", name="cod_positive"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
@@ -152,6 +160,10 @@ class Shipment(Base):
     # How the customer rated the delivery, 1 to 5, with an optional comment; None until rated.
     rating: Mapped[int | None]
     rating_comment: Mapped[str | None] = mapped_column(String(500))
+    # What the courier collects on delivery, in minor units of `currency`; null when nothing.
+    cod_minor: Mapped[int | None] = mapped_column(BigInteger)
+    # Where the courier put the package in the vehicle ("Atrás, estante 2"), to find it fast.
+    vehicle_slot: Mapped[str | None] = mapped_column(String(40))
 
 
 class ShipmentEvent(Base):
@@ -180,6 +192,9 @@ class ShipmentEvent(Base):
             "status IN ('delivered', 'failed') OR photo_type IS NULL",
             name="photo_on_delivery_or_failure",
         ),
+        CheckConstraint(
+            "status = 'delivered' OR payment_method IS NULL", name="payment_only_on_delivery"
+        ),
     )
 
     # Chosen by the client for courier actions, so a retried request isn't applied twice.
@@ -204,6 +219,8 @@ class ShipmentEvent(Base):
     # The proof's files, kept by the proof storage under "<event id>/<kind>"; the media type when
     # there is one.
     photo_type: Mapped[str | None] = mapped_column(String(16))
+    # On the delivery of a cash-on-delivery shipment: how the amount was collected.
+    payment_method: Mapped[PaymentMethod | None] = mapped_column(_enum(PaymentMethod, 16))
     signature_type: Mapped[str | None] = mapped_column(String(16))
 
     @property

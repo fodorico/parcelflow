@@ -14,7 +14,7 @@ from pydantic import (
 )
 
 from app.countries import CountryCode, CurrencyCode, Language
-from app.models import FailureReason, Role, ShipmentStatus, Vehicle
+from app.models import FailureReason, PaymentMethod, Role, ShipmentStatus, Vehicle
 
 # Error codes in `detail`: the frontend shows a translated message for each.
 ErrorCode = Literal[
@@ -39,6 +39,8 @@ ErrorCode = Literal[
     "wrong_pin",
     "not_delivered",
     "cannot_reschedule",
+    "payment_required",
+    "not_on_route",
 ]
 
 
@@ -157,6 +159,9 @@ class ShipmentCreate(BaseModel):
     window_end: time
     packages: int = Field(ge=1, le=99)
     notes: Text500 | None = None
+    # Cash on delivery: what the courier collects from the recipient, in minor units of the
+    # customer's currency (centavos for ARS). Absent when the recipient pays nothing.
+    cod_minor: int | None = Field(default=None, gt=0, le=100_000_000_000)
 
     @model_validator(mode="after")
     def _window_in_order(self) -> Self:
@@ -195,6 +200,8 @@ class CourierActionCreate(BaseModel):
     at: AwareDatetime | None = None
     # Only on a delivery: the four digits the recipient gave, when the shipment has a PIN.
     pin: Annotated[str, StringConstraints(pattern=r"^[0-9]{4}$")] | None = None
+    # Only on the delivery of a cash-on-delivery shipment, and required there: how it was paid.
+    payment_method: PaymentMethod | None = None
 
     @model_validator(mode="after")
     def _fields_match_action(self) -> Self:
@@ -206,6 +213,8 @@ class CourierActionCreate(BaseModel):
             raise ValueError("location is only kept on a delivery or a failed visit")
         if self.pin is not None and self.action != "deliver":
             raise ValueError("pin is only checked on a delivery")
+        if self.payment_method is not None and self.action != "deliver":
+            raise ValueError("payment_method is only kept on a delivery")
         return self
 
 
@@ -225,6 +234,13 @@ class ShipmentEventRead(BaseModel):
     accuracy_m: float | None
     has_photo: bool
     has_signature: bool
+    payment_method: PaymentMethod | None = None
+
+
+class SlotUpdate(BaseModel):
+    """Where the courier put the package in the vehicle; null clears it."""
+
+    vehicle_slot: Annotated[str, _text(40)] | None = None
 
 
 class InstructionsUpdate(BaseModel):
@@ -286,6 +302,9 @@ class ShipmentRead(BaseModel):
     pin_required: bool = False
     rating: int | None = None
     rating_comment: str | None = None
+    # Cash on delivery, in minor units of `currency`; null when the recipient pays nothing.
+    cod_minor: int | None = None
+    vehicle_slot: str | None = None
     # The shipment's conversation, so a list can show which ones have news.
     message_count: int = 0
     messages_from_others: int = 0

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { ShipmentCreate } from '../../api/generated/model'
 import { FormField } from '../auth/FormField'
 import type { ValidationKey } from '../auth/schemas'
+import { toMinor } from './format'
 
 const m = (key: ValidationKey) => ({ message: key })
 const text = (max: number) => z.string().trim().min(1, m('required')).max(max, m('tooLong'))
@@ -25,6 +26,7 @@ const schema = z
       .transform(Number)
       .refine((n) => n >= 1, m('packages')),
     notes: z.string().trim().max(500, m('tooLong')),
+    cod: z.string().refine((v) => v.trim() === '' || toMinor(v) !== null, m('amount')),
   })
   .refine((v) => v.windowStart < v.windowEnd, { path: ['windowEnd'], ...m('windowOrder') })
 
@@ -53,6 +55,7 @@ export function NewShipmentForm({
       windowEnd: '18:00',
       packages: '1',
       notes: '',
+      cod: '',
     },
   })
   return (
@@ -72,6 +75,7 @@ export function NewShipmentForm({
             window_end: v.windowEnd,
             packages: v.packages,
             notes: v.notes || null,
+            cod_minor: toMinor(v.cod),
           })
         })(event)
       }}
@@ -134,6 +138,12 @@ export function NewShipmentForm({
             {...register('notes')}
           />
         </div>
+        <FormField
+          label={t('shipments.fields.cod')}
+          inputMode="decimal"
+          error={errors.cod?.message}
+          {...register('cod')}
+        />
         <div className="flex gap-2 sm:col-span-2">
           <button type="submit" className="btn btn-primary" disabled={pending}>
             {t('shipments.new.submit')}

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ShipmentRead } from '../../api/generated/model'
-import { hour } from './format'
+import { hour, money } from './format'
 import { Conversation } from './Conversation'
 import { History } from './History'
 import { StatusBadge } from './StatusBadge'
@@ -17,7 +17,7 @@ export function ShipmentCard({
   actions?: ReactNode
   heading?: string
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const [talking, setTalking] = useState(false)
   const news = useUnread(shipment.id, shipment.messages_from_others ?? 0)
@@ -41,6 +41,16 @@ export function ShipmentCard({
               · {t('shipments.packages', { count: shipment.packages })}
             </p>
             {shipment.notes ? <p className="text-sm">{shipment.notes}</p> : null}
+            {shipment.cod_minor ? (
+              <p className="text-sm font-medium">
+                {t('shipments.cod', {
+                  amount: money(shipment.cod_minor, shipment.currency, i18n.language),
+                })}
+              </p>
+            ) : null}
+            {shipment.vehicle_slot ? (
+              <p className="text-sm">{t('shipments.slot', { slot: shipment.vehicle_slot })}</p>
+            ) : null}
             {shipment.rating != null ? (
               <p className="text-sm">
                 {t('shipments.rating.given', { count: shipment.rating })}

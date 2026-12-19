@@ -581,3 +581,62 @@ async def test_the_customer_changes_the_delivery_instructions_until_delivered(
     await w.act(shipment["id"], "deliver", received_by="Lucía")
     late = await client.put(url, json={"notes": "x"}, headers=w.h["customer"])
     assert late.status_code == 409
+
+
+async def test_cash_on_delivery_needs_how_it_was_paid(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    assert (
+        await client.post("/api/shipments", json=ORDER | {"cod_minor": 0}, headers=w.h["customer"])
+    ).status_code == 422
+    shipment = await w.on_route(cod_minor=1_250_000)
+    assert shipment["cod_minor"] == 1_250_000
+    await w.act(shipment["id"], "start")
+
+    unpaid = await w.act(shipment["id"], "deliver", received_by="Lucía")
+    assert unpaid.status_code == 409
+    assert unpaid.json()["detail"] == "payment_required"
+    assert (
+        await w.act(shipment["id"], "fail", reason="other", payment_method="cash")
+    ).status_code == 422
+
+    paid = await w.act(shipment["id"], "deliver", received_by="Lucía", payment_method="cash")
+    assert paid.status_code == 200, paid.text
+    assert paid.json()["history"][-1]["payment_method"] == "cash"
+
+
+async def test_without_cash_on_delivery_the_payment_method_is_not_kept(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    await w.act(shipment["id"], "start")
+    delivered = await w.act(
+        shipment["id"], "deliver", received_by="Lucía", payment_method="transfer"
+    )
+    assert delivered.status_code == 200
+    assert delivered.json()["history"][-1]["payment_method"] is None
+
+
+async def test_the_courier_notes_where_the_package_is_in_the_vehicle(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    url = f"/api/shipments/{shipment['id']}/slot"
+
+    saved = await client.put(
+        url, json={"vehicle_slot": " Atrás, estante 2 "}, headers=w.h["courier"]
+    )
+    assert saved.status_code == 200
+    assert saved.json()["vehicle_slot"] == "Atrás, estante 2"
+    for who in ("other_courier", "customer", "admin"):
+        refused = await client.put(url, json={"vehicle_slot": "x"}, headers=w.h[who])
+        assert refused.status_code in (403, 404), who
+    assert (
+        await client.put(url, json={"vehicle_slot": "x" * 41}, headers=w.h["courier"])
+    ).status_code == 422
+
+    returned = await w.admin(f"{shipment['id']}/return")
+    assert returned.json()["vehicle_slot"] is None

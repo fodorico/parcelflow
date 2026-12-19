@@ -36,6 +36,7 @@ from app.schemas import (
     ShipmentCreate,
     ShipmentEventRead,
     ShipmentRead,
+    SlotUpdate,
 )
 
 router = APIRouter(
@@ -309,6 +310,8 @@ async def return_shipment(shipment_id: uuid.UUID, user: AdminUser, db: DbSession
     courier_id = shipment.courier_id
     shipment.courier_id = None
     shipment.stop = None
+    # Off the vehicle: where it was there no longer says anything.
+    shipment.vehicle_slot = None
     await _add_event(db, shipment, ShipmentStatus.IN_WAREHOUSE, user, courier_id=courier_id)
     await _commit(db)
     return (await _read(db, user, [shipment]))[0]
@@ -331,6 +334,8 @@ async def record_courier_action(
     pin = shipment.delivery_pin
     if body.action == "deliver" and pin is not None and not _pin_matches(body.pin, pin):
         raise HTTPException(status.HTTP_409_CONFLICT, "wrong_pin")
+    if body.action == "deliver" and shipment.cod_minor is not None and body.payment_method is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "payment_required")
     location = body.location
     # A phone that was offline sends when the courier did it: kept between the previous event and
     # now, so a wrong clock can't put the history out of order or in the future.
@@ -349,6 +354,8 @@ async def record_courier_action(
         courier_id=user.id,
         reason=body.reason,
         received_by=body.received_by,
+        # Kept only where there was something to collect.
+        payment_method=body.payment_method if shipment.cod_minor is not None else None,
         latitude=location.latitude if location else None,
         longitude=location.longitude if location else None,
         accuracy_m=location.accuracy_m if location else None,
@@ -556,5 +563,22 @@ async def reschedule_shipment(
         await _add_event(
             db, shipment, ShipmentStatus.ASSIGNED, user, courier_id=shipment.courier_id
         )
+    await _commit(db)
+    return (await _read(db, user, [shipment]))[0]
+
+
+@router.put("/{shipment_id}/slot", responses=NOT_FOUND | CONFLICT)
+async def update_vehicle_slot(
+    shipment_id: uuid.UUID, body: SlotUpdate, user: CourierUser, db: DbSession
+) -> ShipmentRead:
+    """The courier notes where the package is in their vehicle, while it's on board."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    if shipment.status not in {
+        ShipmentStatus.ASSIGNED,
+        ShipmentStatus.OUT_FOR_DELIVERY,
+        ShipmentStatus.FAILED,
+    }:
+        raise HTTPException(status.HTTP_409_CONFLICT, "not_on_route")
+    shipment.vehicle_slot = body.vehicle_slot
     await _commit(db)
     return (await _read(db, user, [shipment]))[0]
