@@ -32,7 +32,7 @@ export function HomePage() {
             </Link>
           </div>
         )}
-        <Link to="/track" className="link link-primary">
+        <Link to="/track" className="link link-readable">
           {t('track.link')}
         </Link>
         <ApiStatus />
