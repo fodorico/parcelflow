@@ -28,4 +28,5 @@ export const ErrorReadDetail = {
   message_id_taken: 'message_id_taken',
   wrong_pin: 'wrong_pin',
   not_delivered: 'not_delivered',
+  cannot_reschedule: 'cannot_reschedule',
 } as const

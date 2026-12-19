@@ -16,13 +16,23 @@ from sqlalchemy.exc import IntegrityError
 
 from app.auth import AdminUser, CurrentUser, DbSession, require_roles
 from app.countries import COUNTRIES
-from app.models import Role, Shipment, ShipmentEvent, ShipmentMessage, ShipmentStatus, User
+from app.models import (
+    FailureReason,
+    Role,
+    Shipment,
+    ShipmentEvent,
+    ShipmentMessage,
+    ShipmentStatus,
+    User,
+)
 from app.proofs import MAX_PROOF_BYTES, ProofFiles, ProofKind, media_type, proof_key
 from app.schemas import (
     AssignmentCreate,
     CourierActionCreate,
     ErrorRead,
+    InstructionsUpdate,
     RatingCreate,
+    RescheduleCreate,
     ShipmentCreate,
     ShipmentEventRead,
     ShipmentRead,
@@ -384,7 +394,7 @@ async def undo_courier_action(
     return (await _read(db, user, [shipment]))[0]
 
 
-async def _delivered_event(
+async def _proof_event(
     db: DbSession, user: User, shipment_id: uuid.UUID, event_id: uuid.UUID, *, for_update: bool
 ) -> ShipmentEvent:
     query = _visible_to(select(Shipment).where(Shipment.id == shipment_id), user)
@@ -393,7 +403,7 @@ async def _delivered_event(
     if (
         event is None
         or event.shipment_id != shipment_id
-        or event.status != ShipmentStatus.DELIVERED
+        or event.status not in {ShipmentStatus.DELIVERED, ShipmentStatus.FAILED}
     ):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "proof_not_found")
     return event
@@ -421,10 +431,11 @@ async def upload_proof(
     db: DbSession,
     files: ProofFiles,
 ) -> ShipmentRead:
-    """The courier attaches the photo or the signature to their own delivery: a JPEG or PNG of up
-    to 5 MB, sent as the request body. Sending it again replaces it."""
-    event = await _delivered_event(db, user, shipment_id, event_id, for_update=True)
-    if event.by_user_id != user.id:
+    """The courier attaches the photo or the signature to their own delivery, or the photo of a
+    failed visit that shows they went: a JPEG or PNG of up to 5 MB, sent as the request body.
+    Sending it again replaces it."""
+    event = await _proof_event(db, user, shipment_id, event_id, for_update=True)
+    if event.by_user_id != user.id or (event.status == ShipmentStatus.FAILED and kind != "photo"):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "proof_not_found")
     data = bytearray()
     async for chunk in request.stream():
@@ -463,8 +474,9 @@ async def get_proof(
     db: DbSession,
     files: ProofFiles,
 ) -> Response:
-    """The photo or signature of a delivery, for anyone who can see the shipment."""
-    event = await _delivered_event(db, user, shipment_id, event_id, for_update=False)
+    """The photo or signature of a delivery, or the photo of a failed visit, for anyone who can
+    see the shipment."""
+    event = await _proof_event(db, user, shipment_id, event_id, for_update=False)
     kind_type = getattr(event, f"{kind}_type")
     data = await files.load(proof_key(event.id, kind)) if kind_type else None
     if data is None:
@@ -486,5 +498,63 @@ async def rate_shipment(
         raise HTTPException(status.HTTP_409_CONFLICT, "not_delivered")
     shipment.rating = body.stars
     shipment.rating_comment = body.comment
+    await _commit(db)
+    return (await _read(db, user, [shipment]))[0]
+
+
+# Three failed visits and the shipment goes back to the warehouse for the admin to decide.
+MAX_ATTEMPTS = 3
+
+
+@router.put("/{shipment_id}/instructions", responses=NOT_FOUND | CONFLICT)
+async def update_instructions(
+    shipment_id: uuid.UUID, body: InstructionsUpdate, user: CustomerUser, db: DbSession
+) -> ShipmentRead:
+    """The customer changes what the courier should know to deliver, until it's delivered."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    if shipment.status == ShipmentStatus.DELIVERED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "invalid_transition")
+    shipment.notes = body.notes
+    await _commit(db)
+    return (await _read(db, user, [shipment]))[0]
+
+
+@router.post("/{shipment_id}/reschedule", responses=NOT_FOUND | CONFLICT)
+async def reschedule_shipment(
+    shipment_id: uuid.UUID, body: RescheduleCreate, user: CustomerUser, db: DbSession
+) -> ShipmentRead:
+    """After a failed visit, the customer picks new hours (and may leave new instructions). The
+    shipment goes back on the same courier's route, last; if the admin already took it off, it
+    waits in the warehouse. Not after a refusal, nor after three failed visits."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    _require(shipment, ShipmentStatus.FAILED)
+    last = await _last_event(db, shipment.id)
+    failed_visits = await db.scalar(
+        select(func.count())
+        .select_from(ShipmentEvent)
+        .where(
+            ShipmentEvent.shipment_id == shipment.id,
+            ShipmentEvent.status == ShipmentStatus.FAILED,
+        )
+    )
+    if (last is not None and last.reason == FailureReason.REFUSED) or (
+        failed_visits or 0
+    ) >= MAX_ATTEMPTS:
+        raise HTTPException(status.HTTP_409_CONFLICT, "cannot_reschedule")
+    shipment.window_start = body.window_start
+    shipment.window_end = body.window_end
+    if body.notes is not None:
+        shipment.notes = body.notes
+    if shipment.courier_id is None:
+        await _add_event(db, shipment, ShipmentStatus.IN_WAREHOUSE, user)
+    else:
+        await db.scalar(select(User.id).where(User.id == shipment.courier_id).with_for_update())
+        last_stop = await db.scalar(
+            select(func.max(Shipment.stop)).where(Shipment.courier_id == shipment.courier_id)
+        )
+        shipment.stop = (last_stop or 0) + 1
+        await _add_event(
+            db, shipment, ShipmentStatus.ASSIGNED, user, courier_id=shipment.courier_id
+        )
     await _commit(db)
     return (await _read(db, user, [shipment]))[0]

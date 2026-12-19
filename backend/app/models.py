@@ -166,12 +166,19 @@ class ShipmentEvent(Base):
             "(status = 'failed') = (reason IS NOT NULL)", name="reason_only_on_failure"
         ),
         CheckConstraint(
-            "status = 'delivered' OR (received_by IS NULL AND latitude IS NULL)",
-            name="proof_only_on_delivery",
+            "status = 'delivered' OR received_by IS NULL", name="received_only_on_delivery"
+        ),
+        # A failed visit may keep where the courier was and a photo, as a record that they went.
+        CheckConstraint(
+            "status IN ('delivered', 'failed') OR latitude IS NULL",
+            name="location_on_delivery_or_failure",
         ),
         CheckConstraint(
-            "status = 'delivered' OR (photo_type IS NULL AND signature_type IS NULL)",
-            name="files_only_on_delivery",
+            "status = 'delivered' OR signature_type IS NULL", name="signature_only_on_delivery"
+        ),
+        CheckConstraint(
+            "status IN ('delivered', 'failed') OR photo_type IS NULL",
+            name="photo_on_delivery_or_failure",
         ),
     )
 
@@ -188,7 +195,8 @@ class ShipmentEvent(Base):
     # The courier the event is about: who did it, who it was assigned to, or whose route it left.
     courier_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     reason: Mapped[FailureReason | None] = mapped_column(_enum(FailureReason, 24))
-    # Proof of delivery: who received it, and where the phone was if the courier shared it.
+    # Proof of delivery: who received it, and where the phone was if the courier shared it (also
+    # kept on a failed visit).
     received_by: Mapped[str | None] = mapped_column(String(120))
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)

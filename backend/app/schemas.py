@@ -38,6 +38,7 @@ ErrorCode = Literal[
     "message_id_taken",
     "wrong_pin",
     "not_delivered",
+    "cannot_reschedule",
 ]
 
 
@@ -187,7 +188,7 @@ class CourierActionCreate(BaseModel):
     reason: FailureReason | None = None
     # Only on a delivery, and required there: who received the package.
     received_by: Text120 | None = None
-    # Only on a delivery, and optional: where the phone was.
+    # On a delivery or a failed visit, and optional: where the phone was.
     location: Location | None = None
     # When the courier did it, for a phone that sends it later; the server keeps it between the
     # shipment's previous event and now. Without it, the time it arrives.
@@ -201,8 +202,8 @@ class CourierActionCreate(BaseModel):
             raise ValueError("reason is required on a failure, and only there")
         if (self.action == "deliver") != (self.received_by is not None):
             raise ValueError("received_by is required on a delivery, and only there")
-        if self.location is not None and self.action != "deliver":
-            raise ValueError("location is only kept on a delivery")
+        if self.location is not None and self.action not in ("deliver", "fail"):
+            raise ValueError("location is only kept on a delivery or a failed visit")
         if self.pin is not None and self.action != "deliver":
             raise ValueError("pin is only checked on a delivery")
         return self
@@ -224,6 +225,28 @@ class ShipmentEventRead(BaseModel):
     accuracy_m: float | None
     has_photo: bool
     has_signature: bool
+
+
+class InstructionsUpdate(BaseModel):
+    """What the courier should know to deliver: the bell, a gate code, where to leave it. Null
+    clears them."""
+
+    notes: Text500 | None = None
+
+
+class RescheduleCreate(BaseModel):
+    """The customer asks for another try after a failed delivery: new hours, and optionally new
+    instructions (left as they were when absent)."""
+
+    window_start: time
+    window_end: time
+    notes: Text500 | None = None
+
+    @model_validator(mode="after")
+    def _window_in_order(self) -> Self:
+        if self.window_end < self.window_start:
+            raise ValueError("window_end is before window_start")
+        return self
 
 
 class RatingCreate(BaseModel):

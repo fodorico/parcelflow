@@ -4,7 +4,8 @@ import { getGetProofUrl } from '../../api/generated/api'
 import type { ShipmentRead } from '../../api/generated/model'
 import { formatTime } from './format'
 
-/** Every change of the shipment, oldest first, with who did it and the proof of delivery. */
+/** Every change of the shipment, oldest first, with who did it, the proof of delivery and the
+ * photo of a failed visit. */
 export function History({ shipment }: { shipment: ShipmentRead }) {
   const { t, i18n } = useTranslation()
   return (
@@ -26,7 +27,9 @@ export function History({ shipment }: { shipment: ShipmentRead }) {
               {event.has_photo ? (
                 <ProofImage
                   src={getGetProofUrl(shipment.id, event.id, 'photo')}
-                  alt={t('shipments.proofPhoto')}
+                  alt={t(
+                    event.status === 'failed' ? 'shipments.visitPhoto' : 'shipments.proofPhoto',
+                  )}
                   className="object-cover"
                 />
               ) : null}
