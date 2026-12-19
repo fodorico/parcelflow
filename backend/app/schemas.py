@@ -586,3 +586,11 @@ class WebhookTestRead(BaseModel):
 
     status: int | None
     error: str | None
+
+
+class ShipmentImport(BaseModel):
+    """Several shipments at once, as an online store exports its orders: all or none are made."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    shipments: Annotated[list[ShipmentCreate], Field(min_length=1, max_length=500)]

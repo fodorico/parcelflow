@@ -50,6 +50,7 @@ import type {
   ShiftRead,
   ShiftStart,
   ShipmentCreate,
+  ShipmentImport,
   ShipmentRead,
   SignupCreate,
   SlotUpdate,
@@ -1906,6 +1907,113 @@ export const useCreateShipment = <TError = ErrorRead | HTTPValidationError, TCon
   TContext
 > => {
   return useMutation(getCreateShipmentMutationOptions(options), queryClient)
+}
+
+export const getImportShipmentsUrl = () => {
+  return `/api/shipments/import`
+}
+
+/**
+ * A store sends up to 500 shipments at once, e.g. from a spreadsheet of its orders. Either
+ * all are made or none: a bad row fails the whole import (422, with the row in the error), and
+ * an id already used refuses it (409).
+ * @summary Import Shipments
+ */
+export const importShipments = async (
+  shipmentImport: ShipmentImport,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<ShipmentRead[]> => {
+  const getHeaders = (
+    h?: NonNullable<RequestInit['headers']>,
+  ): Record<string, string | readonly string[]> => {
+    if (!h) return {}
+    if (h instanceof Headers) return Object.fromEntries(h.entries())
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(
+          h as Iterable<Iterable<string>>,
+          (entry) => Array.from(entry) as [string, string],
+        ),
+      )
+    }
+    const headers: Record<string, string | readonly string[]> = {}
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value
+    }
+    return headers
+  }
+  return apiFetch<ShipmentRead[]>(getImportShipmentsUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(shipmentImport),
+  })
+}
+
+export const getImportShipmentsMutationKey = () => ['importShipments'] as const
+
+export const getImportShipmentsMutationOptions = <
+  TError = ErrorRead,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importShipments>>,
+    TError,
+    ImportShipmentsMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof apiFetch>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importShipments>>,
+  TError,
+  ImportShipmentsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getImportShipmentsMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importShipments>>,
+    ImportShipmentsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return importShipments(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type ImportShipmentsMutationResult = NonNullable<Awaited<ReturnType<typeof importShipments>>>
+export type ImportShipmentsMutationBody = ShipmentImport
+export type ImportShipmentsMutationError = ErrorRead
+export type ImportShipmentsMutationVariables = { data: ShipmentImport }
+
+/**
+ * @summary Import Shipments
+ */
+export const useImportShipments = <TError = ErrorRead, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof importShipments>>,
+      TError,
+      ImportShipmentsMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof importShipments>>,
+  TError,
+  ImportShipmentsMutationVariables,
+  TContext
+> => {
+  return useMutation(getImportShipmentsMutationOptions(options), queryClient)
 }
 
 export const getGetShipmentUrl = (shipmentId: string) => {

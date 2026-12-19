@@ -6,6 +6,7 @@ import { ErrorAlert } from './ErrorAlert'
 import { NewShipmentForm } from './NewShipmentForm'
 import { ShipmentCard } from './ShipmentCard'
 import { WebhooksSection } from './Webhooks'
+import { ImportShipments } from './ImportShipments'
 import { useShipmentChange, useShipments } from './useShipments'
 
 /** A customer's shipments, newest first, and the form for a new one. */
@@ -64,6 +65,7 @@ export function CustomerWorkspace() {
           }
         />
       ))}
+      <ImportShipments />
       <WebhooksSection />
     </section>
   )

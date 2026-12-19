@@ -39,6 +39,7 @@ from app.schemas import (
     ReturnCreate,
     ShipmentCreate,
     ShipmentEventRead,
+    ShipmentImport,
     ShipmentRead,
     SlotUpdate,
 )
@@ -287,6 +288,64 @@ async def get_shipment(shipment_id: uuid.UUID, user: CurrentUser, db: DbSession)
     if shipment is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "shipment_not_found")
     return (await _read(db, user, [shipment]))[0]
+
+
+def _new_shipment(body: ShipmentCreate, user: User, shipment_id: uuid.UUID) -> Shipment:
+    return Shipment(
+        id=shipment_id,
+        tracking_code=_tracking_code(),
+        customer_id=user.id,
+        country_code=user.country_code,
+        currency=COUNTRIES[user.country_code].currency,
+        status=ShipmentStatus.CREATED,
+        # Only a delivery asks the recipient for a PIN: a pickup hands nothing over.
+        delivery_pin=f"{secrets.randbelow(10_000):04d}"
+        if body.kind == ShipmentKind.DELIVERY
+        else None,
+        delivery_date=_delivery_date(body.delivery_date, user.country_code),
+        **body.model_dump(exclude={"id", "delivery_date"}),
+    )
+
+
+def _created_event(shipment: Shipment, user: User) -> ShipmentEvent:
+    return ShipmentEvent(
+        id=uuid.uuid4(),
+        shipment_id=shipment.id,
+        position=1,
+        status=ShipmentStatus.CREATED,
+        by_role=user.role,
+        by_user_id=user.id,
+    )
+
+
+@router.post(
+    "/import",
+    status_code=status.HTTP_201_CREATED,
+    responses=CONFLICT | {422: {"model": ErrorRead}},
+)
+async def import_shipments(
+    body: ShipmentImport, user: CustomerUser, db: DbSession
+) -> list[ShipmentRead]:
+    """A store sends up to 500 shipments at once, e.g. from a spreadsheet of its orders. Either
+    all are made or none: a bad row fails the whole import (422, with the row in the error), and
+    an id already used refuses it (409)."""
+    ids = [s.id for s in body.shipments if s.id is not None]
+    if len(ids) != len(set(ids)) or (
+        ids and await db.scalar(select(Shipment.id).where(Shipment.id.in_(ids)).limit(1))
+    ):
+        raise HTTPException(status.HTTP_409_CONFLICT, "shipment_id_taken")
+    for _ in range(3):
+        shipments = [_new_shipment(row, user, row.id or uuid.uuid4()) for row in body.shipments]
+        db.add_all(shipments)
+        db.add_all([_created_event(s, user) for s in shipments])
+        try:
+            await db.commit()
+        except IntegrityError:
+            # A tracking code already in use: make new ones and try again.
+            await db.rollback()
+            continue
+        return await _read(db, user, shipments)
+    raise HTTPException(status.HTTP_409_CONFLICT, "concurrent_change")
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, responses=CONFLICT)
