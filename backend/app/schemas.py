@@ -41,6 +41,7 @@ ErrorCode = Literal[
     "cannot_reschedule",
     "payment_required",
     "not_on_route",
+    "tracking_not_found",
 ]
 
 
@@ -309,6 +310,31 @@ class ShipmentRead(BaseModel):
     message_count: int = 0
     messages_from_others: int = 0
     last_message_at: datetime | None = None
+
+
+class TrackingEventRead(BaseModel):
+    """One step of a shipment as anyone with its tracking code sees it: no names, no proof."""
+
+    status: ShipmentStatus
+    at: datetime
+    reason: FailureReason | None = None
+
+
+class TrackingRead(BaseModel):
+    """What the tracking code alone shows, so a recipient can follow a shipment without an
+    account. It leaves out who sends and receives, the address, the phone, the PIN and the
+    proof: only where it stands."""
+
+    tracking_code: str
+    status: ShipmentStatus
+    district: str
+    city: str
+    window_start: time
+    window_end: time
+    packages: int
+    # Open stops before this one on the courier's route, while it's on one.
+    stops_before: int | None = None
+    history: list[TrackingEventRead]
 
 
 class MessageCreate(BaseModel):

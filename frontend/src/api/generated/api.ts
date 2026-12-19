@@ -41,6 +41,7 @@ import type {
   SignupCreate,
   SlotUpdate,
   TokenRead,
+  TrackingRead,
   UserCreate,
   UserRead,
 } from './model'
@@ -2709,6 +2710,131 @@ export const useUpdateVehicleSlot = <TError = ErrorRead | HTTPValidationError, T
   TContext
 > => {
   return useMutation(getUpdateVehicleSlotMutationOptions(options), queryClient)
+}
+
+export const getTrackUrl = (trackingCode: string) => {
+  return `/api/track/${trackingCode}`
+}
+
+/**
+ * Where a shipment stands, by its tracking code (letters in any case).
+ * @summary Track
+ */
+export const track = async (
+  trackingCode: string,
+  options?: Parameters<typeof apiFetch>[1],
+): Promise<TrackingRead> => {
+  return apiFetch<TrackingRead>(getTrackUrl(trackingCode), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getTrackQueryKey = (trackingCode: string) => {
+  return [`/api/track/${trackingCode}`] as const
+}
+
+export const getTrackQueryOptions = <
+  TData = Awaited<ReturnType<typeof track>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  trackingCode: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof track>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getTrackQueryKey(trackingCode)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof track>>> = ({ signal }) =>
+    track(trackingCode, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: trackingCode !== null && trackingCode !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof track>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type TrackQueryResult = NonNullable<Awaited<ReturnType<typeof track>>>
+export type TrackQueryError = ErrorRead | HTTPValidationError
+
+export function useTrack<
+  TData = Awaited<ReturnType<typeof track>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  trackingCode: string,
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof track>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof track>>,
+          TError,
+          Awaited<ReturnType<typeof track>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTrack<
+  TData = Awaited<ReturnType<typeof track>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  trackingCode: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof track>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof track>>,
+          TError,
+          Awaited<ReturnType<typeof track>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useTrack<
+  TData = Awaited<ReturnType<typeof track>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  trackingCode: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof track>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Track
+ */
+
+export function useTrack<
+  TData = Awaited<ReturnType<typeof track>>,
+  TError = ErrorRead | HTTPValidationError,
+>(
+  trackingCode: string,
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof track>>, TError, TData>>
+    request?: SecondParameter<typeof apiFetch>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getTrackQueryOptions(trackingCode, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+
+  return withQueryKey(query, queryOptions.queryKey)
 }
 
 export const getListUsersUrl = (params?: ListUsersParams) => {

@@ -31,4 +31,5 @@ export const ErrorReadDetail = {
   cannot_reschedule: 'cannot_reschedule',
   payment_required: 'payment_required',
   not_on_route: 'not_on_route',
+  tracking_not_found: 'tracking_not_found',
 } as const
