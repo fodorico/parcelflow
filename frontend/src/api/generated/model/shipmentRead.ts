@@ -24,6 +24,7 @@ export interface ShipmentRead {
   id: string
   last_message_at?: string | null
   latitude?: number | null
+  loaded_at?: string | null
   longitude?: number | null
   message_count?: number
   messages_from_others?: number

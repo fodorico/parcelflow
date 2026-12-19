@@ -69,6 +69,7 @@ export function AdminWorkspace({ admin }: { admin: UserRead }) {
                       })
                     : t('shipments.admin.loadNoLimit', { count: load(courier, all) })}
                 </p>
+                <LoadedCount shipments={all.filter((s) => s.courier_id === courier.id)} />
                 <Collected shipments={all.filter((s) => s.courier_id === courier.id)} />
                 <OptimizeRoute
                   courier={courier}
@@ -303,5 +304,18 @@ function OptimizeRoute({
         </p>
       ) : null}
     </div>
+  )
+}
+
+/** How many of the stops not started yet the courier already scanned into the vehicle. */
+function LoadedCount({ shipments }: { shipments: ShipmentRead[] }) {
+  const { t } = useTranslation()
+  const toLoad = shipments.filter((s) => s.status === 'assigned')
+  if (toLoad.length === 0) return null
+  const loaded = toLoad.filter((s) => s.loaded_at).length
+  return (
+    <p className="text-sm text-base-content/80">
+      {t('shipments.courier.loaded', { loaded, total: toLoad.length })}
+    </p>
   )
 }

@@ -270,6 +270,20 @@
         "title": "Language",
         "type": "string"
       },
+      "LoadUpdate": {
+        "description": "The courier put the package in the vehicle (true) or took it out again (false).",
+        "properties": {
+          "loaded": {
+            "title": "Loaded",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "loaded"
+        ],
+        "title": "LoadUpdate",
+        "type": "object"
+      },
       "Location": {
         "properties": {
           "accuracy_m": {
@@ -888,6 +902,18 @@
               }
             ],
             "title": "Latitude"
+          },
+          "loaded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loaded At"
           },
           "longitude": {
             "anyOf": [
@@ -2782,6 +2808,105 @@
           }
         ],
         "summary": "Update Instructions",
+        "tags": [
+          "shipments"
+        ]
+      }
+    },
+    "/api/shipments/{shipment_id}/load": {
+      "put": {
+        "description": "The courier scans a package of their route into the vehicle at the warehouse, before going\nout, or takes it out again. Loading twice keeps the first time.",
+        "operationId": "update_load",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "shipment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Shipment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoadUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShipmentRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRead"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Load",
         "tags": [
           "shipments"
         ]

@@ -664,3 +664,30 @@ async def test_whoever_sees_the_shipment_can_place_it_on_the_map(
         headers=w.h["admin"],
     )
     assert response.status_code == 422
+
+
+async def test_the_courier_scans_packages_into_the_vehicle(
+    client: AsyncClient, create_user: CreateUser
+) -> None:
+    w = await world(client, create_user)
+    shipment = await w.on_route()
+    load = f"/api/shipments/{shipment['id']}/load"
+
+    response = await client.put(load, json={"loaded": True}, headers=w.h["courier"])
+    assert response.status_code == 200, response.text
+    first = response.json()["loaded_at"]
+    assert first is not None
+    again = await client.put(load, json={"loaded": True}, headers=w.h["courier"])
+    assert again.json()["loaded_at"] == first
+    assert (
+        await client.put(load, json={"loaded": True}, headers=w.h["other_courier"])
+    ).status_code == 404
+    assert (await client.put(load, json={"loaded": True}, headers=w.h["admin"])).status_code == 403
+
+    out = await client.put(load, json={"loaded": False}, headers=w.h["courier"])
+    assert out.json()["loaded_at"] is None
+    await client.put(load, json={"loaded": True}, headers=w.h["courier"])
+    back = await w.admin(f"{shipment['id']}/return")
+    assert back.json()["loaded_at"] is None
+    refused = await client.put(load, json={"loaded": True}, headers=w.h["courier"])
+    assert refused.status_code == 404

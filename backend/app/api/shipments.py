@@ -31,6 +31,7 @@ from app.schemas import (
     CourierActionCreate,
     ErrorRead,
     InstructionsUpdate,
+    LoadUpdate,
     PointUpdate,
     RatingCreate,
     RescheduleCreate,
@@ -311,8 +312,9 @@ async def return_shipment(shipment_id: uuid.UUID, user: AdminUser, db: DbSession
     courier_id = shipment.courier_id
     shipment.courier_id = None
     shipment.stop = None
-    # Off the vehicle: where it was there no longer says anything.
+    # Off the vehicle: where it was there, and that it was loaded, no longer say anything.
     shipment.vehicle_slot = None
+    shipment.loaded_at = None
     await _add_event(db, shipment, ShipmentStatus.IN_WAREHOUSE, user, courier_id=courier_id)
     await _commit(db)
     return (await _read(db, user, [shipment]))[0]
@@ -596,5 +598,26 @@ async def update_point(
         raise HTTPException(status.HTTP_409_CONFLICT, "invalid_transition")
     shipment.latitude = body.latitude
     shipment.longitude = body.longitude
+    await _commit(db)
+    return (await _read(db, user, [shipment]))[0]
+
+
+@router.put("/{shipment_id}/load", responses=NOT_FOUND | CONFLICT)
+async def update_load(
+    shipment_id: uuid.UUID, body: LoadUpdate, user: CourierUser, db: DbSession
+) -> ShipmentRead:
+    """The courier scans a package of their route into the vehicle at the warehouse, before going
+    out, or takes it out again. Loading twice keeps the first time."""
+    shipment = await _get_for_update(db, user, shipment_id)
+    if shipment.status not in {
+        ShipmentStatus.ASSIGNED,
+        ShipmentStatus.OUT_FOR_DELIVERY,
+        ShipmentStatus.FAILED,
+    }:
+        raise HTTPException(status.HTTP_409_CONFLICT, "not_on_route")
+    if not body.loaded:
+        shipment.loaded_at = None
+    elif shipment.loaded_at is None:
+        shipment.loaded_at = datetime.now(UTC)
     await _commit(db)
     return (await _read(db, user, [shipment]))[0]

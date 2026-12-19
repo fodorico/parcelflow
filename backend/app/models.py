@@ -165,6 +165,8 @@ class Shipment(Base):
     cod_minor: Mapped[int | None] = mapped_column(BigInteger)
     # Where the courier put the package in the vehicle ("Atrás, estante 2"), to find it fast.
     vehicle_slot: Mapped[str | None] = mapped_column(String(40))
+    # When the courier scanned it into the vehicle at the warehouse; cleared if it goes back there.
+    loaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Where the address is on the map, once a client geocoded it; the route optimizer uses it.
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
